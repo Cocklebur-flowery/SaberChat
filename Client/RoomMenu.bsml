@@ -1,0 +1,15 @@
+<vertical pref-width="90" spacing="1" horizontal-fit="PreferredSize">
+  <text text="SaberChat" font-size="6" align="Center" />
+  <text id="status" text="Offline" font-size="4" align="Center" />
+  <string-setting text="Server IPv4" value="server" apply-on-change="true" />
+  <string-setting text="Nickname" value="nickname" apply-on-change="true" />
+  <horizontal spacing="3">
+    <button text="Connect" on-click="join" />
+    <button text="Disconnect" on-click="leave" />
+  </horizontal>
+  <horizontal spacing="2">
+    <button text="Toggle Mic" on-click="toggle-mic" />
+    <text id="mic-status" text="Mic off" font-size="3.5" align="Center" />
+  </horizontal>
+  <text id="players" text="" font-size="3.5" align="Center" pref-width="87" />
+</vertical>

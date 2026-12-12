@@ -1,0 +1,33 @@
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <Import Project="Paths.local.props" Condition="Exists('Paths.local.props')" />
+  <PropertyGroup>
+    <Managed>$(BeatSaberDir)\Beat Saber_Data\Managed</Managed>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="Plugin.cs;TrackingProbe.cs;RoomClient.cs;LobbyMovement.cs;RemotePlayer.cs;RoomMenu.cs;RoomVoice.cs;PlayStatus.cs;..\Shared\Protocol.cs" />
+    <Reference Include="$(Managed)\Main.dll;$(Managed)\DataModels.dll;$(Managed)\BeatmapCore.dll;$(Managed)\Zenject.dll;$(Managed)\BGLib.AppFlow.dll" />
+    <Reference Include="$(Managed)\Library.UnityOpus.dll;$(Managed)\UnityEngine.AudioModule.dll" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll" />
+    <Reference Include="$(Managed)\HMLib.dll;$(Managed)\UnityEngine.UIModule.dll" />
+    <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll" />
+    <Reference Include="$(BeatSaberDir)\Plugins\BSML.dll" />
+    <EmbeddedResource Include="RoomMenu.bsml">
+      <LogicalName>SaberChat.RoomMenu.bsml</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Include="manifest.json">
+      <LogicalName>SaberChat.manifest.json</LogicalName>
+    </EmbeddedResource>
+    <Reference Include="$(Managed)\mscorlib.dll;$(Managed)\System.dll;$(Managed)\netstandard.dll" />
+    <Reference Include="$(Managed)\IPA.Loader.dll;$(Managed)\UnityEngine.CoreModule.dll;$(Managed)\UnityEngine.XRModule.dll" />
+  </ItemGroup>
+  <Target Name="Build">
+    <Error Condition="'$(BeatSaberDir)' == ''" Text="Set BeatSaberDir to the Beat Saber 1.40.8 installation directory." />
+    <ReadLinesFromFile File="$(BeatSaberDir)\BeatSaberVersion.txt">
+      <Output TaskParameter="Lines" ItemName="BuildVersion" />
+    </ReadLinesFromFile>
+    <Error Condition="'@(BuildVersion)' != '1.40.8_7379'" Text="Expected Beat Saber 1.40.8_7379." />
+    <MakeDir Directories="bin" />
+    <Csc Sources="@(Compile)" References="@(Reference)" Resources="@(EmbeddedResource)"
+         NoStandardLib="true" NoConfig="true" TargetType="library" OutputAssembly="bin\SaberChat.dll" />
+  </Target>
+</Project>

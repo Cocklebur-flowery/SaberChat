@@ -1,0 +1,33 @@
+# .NET build output and local game binaries
+[Bb]in/
+[Oo]bj/
+/artifacts/
+*.dll
+*.exe
+*.pdb
+*.log
+
+# Local paths, credentials and editor settings
+*.user
+*.suo
+*.local.props
+*.local.targets
+.env
+.env.*
+!.env.example
+*.key
+*.pfx
+*.pem
+.vs/
+.idea/
+.DS_Store
+Thumbs.db
+
+# Keep game installations, downloaded songs and player data outside the repo
+/Beat Saber/
+/Beat Saber_Data/
+/BSManager/
+/Plugins/
+/Libs/
+/UserData/
+/CustomLevels/

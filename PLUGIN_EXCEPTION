@@ -1,0 +1,37 @@
+SaberChat Independent Plugin Exception, version 1.0
+Additional permission under section 7 of the GNU General Public License, version 3
+
+The copyright holders of SaberChat grant the following additional permission
+for the SaberChat code they license under GPL version 3 only with this
+exception. The unmodified GPL text is in LICENSE.
+
+An independent plugin is a separately authored work that extends SaberChat
+through interfaces the project makes available for extension, such as a
+published plugin API, script interface, or documented protocol. It may depend
+on those interfaces to operate. It must not incorporate or be derived from
+SaberChat implementation code, except for interface declarations and other
+material separately licensed to permit that use.
+
+You may develop, load, link, run, and distribute an independent plugin under
+terms of your choice, including proprietary or commercial terms. You may
+also combine such a plugin with SaberChat and distribute the combination.
+This permission covers dynamic linking, in-process calls, and script
+bindings through those interfaces. You need not license the independent
+plugin under the GPL or provide its source code solely because of that
+combination.
+
+When conveying SaberChat, including as part of a combination, you must still
+meet the GPL version 3 requirements for SaberChat and its modifications,
+including providing Corresponding Source as required by that license.
+Changes to the core do not become independent plugins by being placed in a
+different file, module, or package. A plugin's terms must not restrict
+recipients' rights in the GPL-covered parts.
+
+This exception grants no rights in third-party code, games, music, models,
+or other assets. Their respective terms still apply. It does not limit
+permissions you already have without this exception.
+
+As allowed by section 7 of GPL version 3, you may remove this additional
+permission from copies you convey. If you modify SaberChat, you may extend
+this exception to your changes to the extent you have authority to do so.
+Identify any portions to which the exception does not apply.

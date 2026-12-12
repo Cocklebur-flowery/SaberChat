@@ -1,0 +1,12 @@
+{
+  "id": "SaberChat",
+  "name": "SaberChat",
+  "author": "SaberChat",
+  "version": "0.7.0",
+  "gameVersion": "1.40.8",
+  "description": "LAN room with lobby movement, remote avatars, spatial voice and live song status.",
+  "dependsOn": {
+    "BSIPA": "^4.3.6",
+    "BeatSaberMarkupLanguage": "^1.12.5"
+  }
+}
