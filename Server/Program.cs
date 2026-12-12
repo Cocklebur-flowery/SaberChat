@@ -1,19 +1,37 @@
 using System;
+using System.IO;
 using System.Net;
 using System.Net.Sockets;
+using System.Text.Json;
 
 namespace SaberChat
 {
     internal static class Program
     {
-        static readonly IPEndPoint[] peers = new IPEndPoint[Protocol.Limit + 1];
-        static readonly long[] last = new long[peers.Length];
+        static int Main(string[] args)
+        {
+            ServerOptions options;
+            try { options = ServerOptions.Parse(args); }
+            catch (Exception e) when (e is FormatException || e is JsonException || e is IOException ||
+                                      e is UnauthorizedAccessException || e is ArgumentException ||
+                                      e is InvalidOperationException)
+            {
+                Console.Error.WriteLine($"Configuration error: {e.Message}");
+                return 2;
+            }
 
-        static readonly bool[] acceptsNames = new bool[peers.Length];
+            var endpoint = new IPEndPoint(options.BindAddress, Protocol.Port);
+            UdpClient udp;
+            try { udp = new UdpClient(endpoint); }
+            catch (SocketException e)
+            {
+                Console.Error.WriteLine($"Cannot bind {endpoint}: {e.SocketErrorCode}");
+                return 1;
+            }
 
-        static readonly bool[] acceptsVoice = new bool[peers.Length];
-
-        static readonly bool[] acceptsStatus = new bool[peers.Length];
+            using (udp) Run(udp, new SessionTable(options.MaxPlayers));
+            return 0;
+        }
 
         static void Send(UdpClient udp, byte[] data, IPEndPoint target)
         {
@@ -21,80 +39,78 @@ namespace SaberChat
             catch (SocketException e) { Console.Error.WriteLine(e.SocketErrorCode); }
         }
 
-        static void Relay(UdpClient udp, byte[] data, byte slot)
+        static void Run(UdpClient udp, SessionTable sessions)
         {
-            data[4] = slot;
-            for (int i = 1; i < peers.Length; i++)
-                if (i != slot && peers[i] != null
-                    && (data[3] != Protocol.Name || acceptsNames[i])
-                    && (data[3] != Protocol.Status || acceptsStatus[i])
-                    && (data[3] != Protocol.Voice || acceptsVoice[i]))
-                    Send(udp, data, peers[i]);
-        }
+            void Relay(byte[] data, Session sender)
+            {
+                data[4] = sender.Slot;
+                for (int i = 1; i <= sessions.Capacity; i++)
+                {
+                    var recipient = sessions[i];
+                    if (recipient != null && recipient != sender && recipient.Accepts(data[3]))
+                        Send(udp, data, recipient.Endpoint);
+                }
+            }
 
-        static void Remove(UdpClient udp, byte slot)
-        {
-            peers[slot] = null;
-            acceptsNames[slot] = false;
-            acceptsVoice[slot] = false;
-            acceptsStatus[slot] = false;
-            Relay(udp, Protocol.Packet(Protocol.Leave), slot);
-            Console.WriteLine($"Left {slot}");
-        }
+            void Remove(Session session)
+            {
+                sessions.Remove(session);
+                Relay(Protocol.Packet(Protocol.Leave), session);
+                Console.WriteLine($"Left {session.Slot} session={session.Id}");
+            }
 
-        static void Main(string[] args)
-        {
-            var address = args.Length == 0 ? IPAddress.Loopback : IPAddress.Parse(args[0]);
-            using var udp = new UdpClient(new IPEndPoint(address, Protocol.Port));
-            Console.WriteLine($"SaberChat UDP {udp.Client.LocalEndPoint}");
+            Console.WriteLine($"SaberChat UDP {udp.Client.LocalEndPoint} maxPlayers={sessions.Capacity}");
             while (true)
             {
                 long now = Environment.TickCount64;
-                for (byte i = 1; i < peers.Length; i++)
-                    if (peers[i] != null && now - last[i] >= Protocol.TimeoutMs) Remove(udp, i);
+                for (int i = 1; i <= sessions.Capacity; i++)
+                {
+                    var peer = sessions[i];
+                    if (peer != null && now - peer.LastActivity >= Protocol.TimeoutMs) Remove(peer);
+                }
                 if (!udp.Client.Poll(100000, SelectMode.SelectRead)) continue;
                 IPEndPoint source = null;
                 byte[] data;
                 try { data = udp.Receive(ref source); }
                 catch (SocketException) { continue; }
                 if (!Protocol.Valid(data) || data[4] != 0) continue;
-                int id = Array.IndexOf(peers, source);
+
                 if (data[3] == Protocol.Join)
                 {
-                    if (id < 0)
-                    {
-                        id = Array.IndexOf(peers, null, 1);
-                        if (id < 0) continue;
-                        peers[id] = source;
-                        Console.WriteLine($"Joined {id}");
-                    }
-                    last[id] = Environment.TickCount64;
-                    Send(udp, Protocol.Packet(Protocol.Welcome, (byte)id), source);
+                    var peer = sessions.Join(source, Environment.TickCount64, out bool created);
+                    if (peer == null) continue;
+                    if (created) Console.WriteLine($"Joined {peer.Slot} session={peer.Id}");
+                    Send(udp, Protocol.Packet(Protocol.Welcome, peer.Slot), source);
+                    continue;
                 }
-                else if (id > 0 && data[3] == Protocol.Leave) Remove(udp, (byte)id);
-                else if (id > 0 && data[3] == Protocol.StatusReady)
+
+                var sender = sessions.Find(source);
+                if (sender == null) continue;
+                switch (data[3])
                 {
-                    acceptsStatus[id] = true;
-                    Send(udp, Protocol.Packet(Protocol.StatusReady, (byte)id), source);
-                }
-                else if (id > 0 && data[3] == Protocol.Status && acceptsStatus[id])
-                    Relay(udp, data, (byte)id);
-                else if (id > 0 && data[3] == Protocol.VoiceReady)
-                {
-                    acceptsVoice[id] = true;
-                    Send(udp, Protocol.Packet(Protocol.VoiceReady, (byte)id), source);
-                }
-                else if (id > 0 && data[3] == Protocol.Voice && acceptsVoice[id])
-                    Relay(udp, data, (byte)id);
-                else if (id > 0 && data[3] == Protocol.Name)
-                {
-                    acceptsNames[id] = true;
-                    Relay(udp, data, (byte)id);
-                }
-                else if (id > 0 && data[3] == Protocol.Pose)
-                {
-                    last[id] = Environment.TickCount64;
-                    Relay(udp, data, (byte)id);
+                    case Protocol.Leave:
+                        Remove(sender);
+                        break;
+                    case Protocol.StatusReady:
+                        sender.AcceptsStatus = true;
+                        Send(udp, Protocol.Packet(Protocol.StatusReady, sender.Slot), source);
+                        break;
+                    case Protocol.VoiceReady:
+                        sender.AcceptsVoice = true;
+                        Send(udp, Protocol.Packet(Protocol.VoiceReady, sender.Slot), source);
+                        break;
+                    case Protocol.Status when sender.AcceptsStatus:
+                    case Protocol.Voice when sender.AcceptsVoice:
+                        Relay(data, sender);
+                        break;
+                    case Protocol.Name:
+                        sender.AcceptsNames = true;
+                        Relay(data, sender);
+                        break;
+                    case Protocol.Pose:
+                        sender.LastActivity = Environment.TickCount64;
+                        Relay(data, sender);
+                        break;
                 }
             }
         }

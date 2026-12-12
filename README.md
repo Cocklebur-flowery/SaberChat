@@ -34,6 +34,28 @@ dotnet run --project Server/SaberChat.Server.csproj
 dotnet run --project Server/SaberChat.Server.csproj -- 192.168.1.20
 ```
 
+### 可选的服务端配置
+
+要给房间设定人数上限，可以把下面的内容保存为仓库外的 UTF-8 JSON 文件。启动时将示例路径替换为这个文件的绝对路径。
+
+```json
+{
+  "bindAddress": "127.0.0.1",
+  "maxPlayers": 4
+}
+```
+
+```sh
+dotnet run --project Server/SaberChat.Server.csproj -- --config "/absolute/path/server.json"
+```
+
+| 字段 | 默认值 | 含义 |
+| --- | --- | --- |
+| `bindAddress` | `"127.0.0.1"` | 服务端要绑定的点分十进制 IPv4 地址。`0.0.0.0` 会监听所有 IPv4 接口 |
+| `maxPlayers` | `8` | 同时在线人数，取值为 1 到 8 的整数。满员后新客户端会继续等待空位 |
+
+两项都可省略。配置只在启动时读取，字段名区分大小写。位置参数 IPv4 与 `--config` 二选一。指定的配置文件缺失、字段未知、字段重复或值无效时，服务器会报错退出。端口固定为 UDP 38408。重复心跳保留会话，离开或超时 5 秒后重新加入会获得新的内部会话 ID，显示的玩家编号可能被复用。
+
 ### 使用 Docker
 
 ```sh
@@ -42,6 +64,14 @@ docker run --rm --name saberchat -p 127.0.0.1:38408:38408/udp saberchat-server:0
 ```
 
 容器内监听所有接口，示例只向宿主机回环地址发布端口。局域网部署时将端口映射中的 `127.0.0.1` 换成宿主机实际的局域网地址。Mac 可使用 Colima 提供 Docker 运行环境。虚拟机、宿主机和客户端之间都需要能双向收发 UDP，容器运行状态无法证明远端能加入。建议从只包含受版本管理文件的干净检出构建镜像。
+
+Docker 也可以挂载同一格式的配置文件。请先把文件中的 `bindAddress` 设为 `"0.0.0.0"`，使容器内的服务端能收到转发流量，再用 `-p` 指定允许访问的宿主机接口。将下例中的路径改为配置文件的实际绝对路径。
+
+```sh
+docker run --rm --name saberchat -p 127.0.0.1:38408:38408/udp \
+  --mount type=bind,src=/absolute/path/server.json,dst=/app/server.json,readonly \
+  saberchat-server:0.7.0 --config /app/server.json
+```
 
 ## 编译并安装客户端
 
