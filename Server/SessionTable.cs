@@ -10,6 +10,10 @@ namespace SaberChat
         internal readonly byte Slot;
         internal readonly IPEndPoint Endpoint;
         internal WorldDirectory.Room Room;
+        internal uint Membership;
+        internal bool UsesRooms;
+        internal uint LastRequest, LastOrigin;
+        internal byte LastResult;
         internal long LastActivity;
         internal bool AcceptsNames;
         internal bool AcceptsVoice;

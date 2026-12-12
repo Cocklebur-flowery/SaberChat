@@ -41,15 +41,68 @@ namespace SaberChat
 
         static void Run(UdpClient udp, SessionTable sessions)
         {
-            void Relay(byte[] data, Session sender)
+            void Relay(byte[] data, Session sender, WorldDirectory.Room room = null, uint previous = 0)
             {
                 data[4] = sender.Slot;
                 for (int i = 1; i <= sessions.Capacity; i++)
                 {
                     var recipient = sessions[i];
-                    if (recipient != null && recipient != sender && recipient.Accepts(data[3]))
-                        Send(udp, data, recipient.Endpoint);
+                    if (recipient == null || recipient == sender || recipient.Room != (room ?? sender.Room) ||
+                        !recipient.Accepts(data[3])) continue;
+                    var message = recipient.UsesRooms
+                        ? RoomProtocol.Wrap(data, recipient.Membership, previous == 0 ? sender.Membership : previous)
+                        : data;
+                    Send(udp, message, recipient.Endpoint);
                 }
+            }
+
+            void Request(Session sender, byte[] data)
+            {
+                uint request = RoomProtocol.Read(data, 5);
+                uint origin = RoomProtocol.Read(data, 9);
+                byte operation = data[13];
+                uint target = RoomProtocol.Read(data, 14);
+                byte result = RoomProtocol.Ok;
+                var directory = sessions.Directory;
+                var old = sender.Room;
+                uint previous = sender.Membership;
+                if (operation == RoomProtocol.Browse)
+                    sender.UsesRooms = true;
+                else if (!sender.UsesRooms) return;
+                else if (sender.LastOrigin == origin && sender.LastRequest == request && origin != 0)
+                    result = sender.LastResult;
+                else if (origin != previous)
+                    result = RoomProtocol.Stale;
+                else
+                {
+                    if (operation == RoomProtocol.Create && !directory.Create(sender, target, Environment.TickCount64))
+                        result = RoomProtocol.Unavailable;
+                    if (operation == RoomProtocol.Join && !directory.Join(sender, target, Environment.TickCount64))
+                        result = RoomProtocol.NotFound;
+                    sender.LastOrigin = origin;
+                    sender.LastRequest = request;
+                    sender.LastResult = result;
+                    if (old != sender.Room)
+                    {
+                        Relay(Protocol.Packet(Protocol.Leave), sender, old, previous);
+                        Console.WriteLine($"Moved {sender.Slot} room={sender.Room.Id} session={sender.Id}");
+                    }
+                }
+
+                var snapshot = RoomProtocol.Snapshot(sender.Slot, request, sender.Membership,
+                    sender.Room.Id, result, sessions.Capacity, directory.Rooms.Count);
+                for (int i = 1; i <= sessions.Capacity; i++)
+                {
+                    var peer = sessions[i];
+                    if (peer != null && peer.Room == sender.Room)
+                        RoomProtocol.SetPeer(snapshot, peer.Slot, peer.Membership);
+                }
+                for (int i = 0; i < directory.Rooms.Count; i++)
+                {
+                    var room = directory.Rooms[i];
+                    RoomProtocol.SetRoom(snapshot, i, room.Id, room.World, room.Count);
+                }
+                Send(udp, snapshot, sender.Endpoint);
             }
 
             void Remove(Session session)
@@ -87,6 +140,19 @@ namespace SaberChat
 
                 var sender = sessions.Find(source);
                 if (sender == null) continue;
+                if (data[3] == RoomProtocol.Request)
+                {
+                    Request(sender, data);
+                    continue;
+                }
+                if (data[3] == RoomProtocol.Scoped)
+                {
+                    if (!sender.UsesRooms || RoomProtocol.Read(data, 5) != sender.Membership ||
+                        RoomProtocol.Read(data, 9) != 0) continue;
+                    data = RoomProtocol.Unwrap(data);
+                    if (!Protocol.Valid(data)) continue;
+                }
+                else if (sender.UsesRooms && RoomProtocol.IsRoomData(data[3])) continue;
                 switch (data[3])
                 {
                     case Protocol.Leave:

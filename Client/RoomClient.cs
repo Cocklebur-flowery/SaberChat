@@ -25,6 +25,7 @@ namespace SaberChat
         private float nextStatus, statusUntil;
         internal string MicStatus => voice.Status;
         internal void ToggleMic() => voice.Toggle(log);
+        internal readonly RoomBrowser Browser = new RoomBrowser();
         private byte slot;
         private uint sequence;
         private float nextJoin, nextPose, lastWelcome;
@@ -41,7 +42,7 @@ namespace SaberChat
             list.Add((Nickname.Length == 0 ? "Player" : Nickname) + " #" + slot + " (you)");
             foreach (var player in players)
                 if (player != null) list.Add(player.DisplayName);
-            return $"Online  {list.Count}/{Protocol.Limit}\n" + string.Join("     ", list.ToArray());
+            return $"Online  {list.Count}/{Browser.Capacity}\n" + string.Join("     ", list.ToArray());
         }
 
         internal void Initialize(Logger logger)
@@ -142,6 +143,8 @@ namespace SaberChat
                 }
                 if (slot != 0)
                 {
+                    var command = Browser.Poll(now);
+                    if (command != null) Send(command);
                     movement.Tick(log);
                     voice.Capture(Send, log);
                     if (now < statusUntil && now >= nextStatus)
@@ -179,7 +182,12 @@ namespace SaberChat
             notice.gameObject.SetActive(true);
         }
 
-        private void Send(byte[] data) => udp.Send(data, data.Length);
+        private void Send(byte[] data)
+        {
+            if (Browser.Membership != 0 && RoomProtocol.IsRoomData(data[3]))
+                data = RoomProtocol.Wrap(data, Browser.Membership);
+            udp.Send(data, data.Length);
+        }
 
         private void SendPose()
         {
@@ -205,13 +213,15 @@ namespace SaberChat
             if (data[3] == Protocol.Welcome)
             {
                 lastWelcome = now;
+                if (slot != id)
+                {
+                    ResetRoom();
+                    slot = id;
+                    log.Info($"M1 joined slot {slot}");
+                }
                 Send(namePacket);
                 Send(Protocol.Packet(Protocol.VoiceReady));
                 Send(Protocol.Packet(Protocol.StatusReady));
-                if (slot == id) return;
-                ResetRoom();
-                slot = id;
-                log.Info($"M1 joined slot {slot}");
                 return;
             }
             if (slot == 0) return;
@@ -226,7 +236,24 @@ namespace SaberChat
                 statusUntil = now + Protocol.TimeoutMs / 1000f;
                 return;
             }
+            if (data[3] == RoomProtocol.Directory && id == slot)
+            {
+                if (Browser.Apply(data, now, Remove))
+                {
+                    ClearSpace();
+                    log.Info($"Joined room {Browser.Current}");
+                    Send(namePacket);
+                }
+                return;
+            }
             if (id == slot) return;
+            if (data[3] == RoomProtocol.Scoped)
+            {
+                var message = RoomProtocol.Unwrap(data);
+                if (!Protocol.Valid(message) || !Browser.Accept(data)) return;
+                data = message;
+            }
+            else if (Browser.Membership != 0 && RoomProtocol.IsRoomData(data[3])) return;
             if (data[3] == Protocol.Status)
             {
                 players[id]?.SetStatus(data, now);
@@ -265,16 +292,23 @@ namespace SaberChat
             log.Info($"M1 remote {id} removed");
         }
 
-        private void ResetRoom()
+        private void ClearSpace()
         {
             movement.Restore();
-            voice.Ready = false;
             voice.StopMic();
-            statusUntil = nextStatus = 0;
+            nextStatus = nextPose = 0;
             playStatus.Clear();
-            slot = 0;
-            if (notice) notice.gameObject.SetActive(false);
             for (int i = 1; i < players.Length; i++) Remove(i);
+            if (notice) notice.gameObject.SetActive(false);
+        }
+
+        private void ResetRoom()
+        {
+            slot = 0;
+            voice.Ready = false;
+            statusUntil = 0;
+            Browser.Reset();
+            ClearSpace();
         }
 
         private void OnDestroy()
@@ -286,10 +320,9 @@ namespace SaberChat
         internal void Disconnect()
         {
             if (udp == null) return;
-            ResetRoom();
             try { Send(Protocol.Packet(Protocol.Leave)); }
             catch (SocketException) { }
-            finally { udp.Close(); udp = null; }
+            finally { udp.Close(); udp = null; ResetRoom(); }
             log.Info("Disconnected manually. Retries stopped.");
         }
     }

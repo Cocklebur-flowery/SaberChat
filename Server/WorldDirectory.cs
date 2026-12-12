@@ -5,9 +5,9 @@ namespace SaberChat
     internal sealed class WorldDirectory
     {
         internal const int IdleMs = 30000;
-        internal const int MaxRooms = 16;
-        internal const uint Lobby = 1;
-        internal static readonly string[] Worlds = { "Lobby", "Lounge", "Practice" };
+        internal const int MaxRooms = RoomProtocol.MaxRooms;
+        internal const uint Lobby = RoomProtocol.Lobby;
+        private uint generation = System.BitConverter.ToUInt32(System.Guid.NewGuid().ToByteArray(), 0);
 
         internal sealed class Room
         {
@@ -31,7 +31,7 @@ namespace SaberChat
 
         internal bool Create(Session player, uint world, long now)
         {
-            if (world >= Worlds.Length || rooms.Count >= MaxRooms || nextId == uint.MaxValue)
+            if (world >= RoomProtocol.Worlds.Length || rooms.Count >= MaxRooms || nextId == uint.MaxValue)
                 return false;
             var room = new Room(++nextId, (byte)world);
             rooms.Add(room);
@@ -50,10 +50,12 @@ namespace SaberChat
             return false;
         }
 
-        private static void Move(Session player, Room target, long now)
+        private void Move(Session player, Room target, long now)
         {
             if (player.Room == target) return;
             Leave(player, now);
+            if (++generation == 0) generation++;
+            player.Membership = generation;
             player.Room = target;
             target.Count++;
         }

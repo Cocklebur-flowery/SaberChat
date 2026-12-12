@@ -1,6 +1,6 @@
 FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
 WORKDIR /src
-COPY Shared/Protocol.cs Shared/
+COPY Shared/Protocol.cs Shared/RoomProtocol.cs Shared/
 COPY Server/SaberChat.Server.csproj Server/*.cs Server/
 RUN dotnet publish Server/SaberChat.Server.csproj -c Release -o /app
 
