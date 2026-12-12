@@ -2,7 +2,7 @@
 
 在 Beat Saber 里和朋友见面、走动、聊天，随时进入一首歌，打完继续留在同一个房间。SaberChat 由 Windows PCVR 客户端 Mod 和独立的 .NET 私服组成。玩家保留本机的谱面、音频时钟和切块判定，服主自己运行服务器。
 
-**当前版本为 v0.7.0 开发原型。** 只面向 Beat Saber `1.40.8_7379`。当前支持一个最多 8 人的房间。创建房间、切换世界、第三方玩法插件和 Lua 仍在设计中。
+**当前版本为 v0.8.0 开发原型。** 只面向 Beat Saber `1.40.8_7379`。同一台服务器最多同时容纳 8 人，玩家可以浏览世界、创建房间并在房间之间切换。当前世界共用游戏内置场景。自定义场景、第三方玩法插件和 Lua 尚未交付。
 
 [设计与边界](Docs/Design.md) · [路线图与验收](Docs/Roadmap.md) · [参与开发](CONTRIBUTING.md) · [第三方组件](THIRD_PARTY_NOTICES.md)
 
@@ -10,7 +10,7 @@
 
 | 能力 | 当前行为 |
 | --- | --- |
-| 入房 | 游戏内填写服务器 IPv4 和昵称，查看在线玩家，手动断开可停止重连 |
+| 入房 | 游戏内填写服务器 IPv4 和昵称，查看同房玩家，手动断开可停止重连 |
 | 互动 | 远端玩家显示头部、双手和名牌，支持主菜单移动、转向与回位 |
 | 语音 | 手动开麦，远端声音跟随头部，随距离衰减 |
 | 打歌 | 切换到原生打歌场景时保持会话，回到主菜单恢复社交视图 |
@@ -36,7 +36,7 @@ dotnet run --project Server/SaberChat.Server.csproj -- 192.168.1.20
 
 ### 可选的服务端配置
 
-要给房间设定人数上限，可以把下面的内容保存为仓库外的 UTF-8 JSON 文件。启动时将示例路径替换为这个文件的绝对路径。
+要给整台服务器设定人数上限，可以把下面的内容保存为仓库外的 UTF-8 JSON 文件。启动时将示例路径替换为这个文件的绝对路径。
 
 ```json
 {
@@ -59,8 +59,8 @@ dotnet run --project Server/SaberChat.Server.csproj -- --config "/absolute/path/
 ### 使用 Docker
 
 ```sh
-docker build -f Deploy/Dockerfile -t saberchat-server:0.7.0 .
-docker run --rm --name saberchat -p 127.0.0.1:38408:38408/udp saberchat-server:0.7.0
+docker build -f Deploy/Dockerfile -t saberchat-server:0.8.0 .
+docker run --rm --name saberchat -p 127.0.0.1:38408:38408/udp saberchat-server:0.8.0
 ```
 
 容器内监听所有接口，示例只向宿主机回环地址发布端口。局域网部署时将端口映射中的 `127.0.0.1` 换成宿主机实际的局域网地址。Mac 可使用 Colima 提供 Docker 运行环境。虚拟机、宿主机和客户端之间都需要能双向收发 UDP，容器运行状态无法证明远端能加入。建议从只包含受版本管理文件的干净检出构建镜像。
@@ -70,7 +70,7 @@ Docker 也可以挂载同一格式的配置文件。请先把文件中的 `bindA
 ```sh
 docker run --rm --name saberchat -p 127.0.0.1:38408:38408/udp \
   --mount type=bind,src=/absolute/path/server.json,dst=/app/server.json,readonly \
-  saberchat-server:0.7.0 --config /app/server.json
+  saberchat-server:0.8.0 --config /app/server.json
 ```
 
 ## 编译并安装客户端
@@ -86,6 +86,22 @@ MSBuild.exe Client\SaberChat.csproj /t:Build "/p:BeatSaberDir=D:\Games\Beat Sabe
 4. 启动游戏，进入 **设置 → Mod Settings → SaberChat**。在 **Server IPv4** 填服务器地址，不附带端口。填写 **Nickname** 后选择 **Connect**。留空昵称时使用玩家编号。退出房间选择 **Disconnect**。
 
 支持使用启动参数自动连接，例如 `--saberchat=127.0.0.1 --saberchat-name=Ayu`。不传服务器参数时默认离线。菜单输入仅在本次游戏会话内保留。
+
+## 创建、加入与切换房间
+
+服务端和客户端都升级到 v0.8.0 后，在 **Mod Settings → SaberChat** 中操作。
+
+1. 在 **Server** 页连接。初次加入时进入常驻大厅 `Lobby #1`。
+2. 切到 **Rooms**，顶部显示当前房间和同房人数。**Prev / Next** 只浏览世界，不会离开当前房间。可选 `Lobby`、`Lounge`、`Practice`，括号内为该世界的房间数。
+3. 选择 **Create** 创建并进入该世界的新实例，或选择 **Join #编号** 加入现有房间。每页三间，点击 **Page** 循环翻页。把房间编号告诉同一服务器上的朋友即可。
+4. **Lobby** 返回常驻大厅。**Server → Disconnect** 离开服务器。换房会恢复原生站位、关闭麦克风并清理上一间房的玩家和音源。需要发言时请在新房间重新开麦。
+
+世界名称用于区分逻辑空间，切换时不会替换 Unity 场景。同一世界也能建多间房。房间目录和人数对本服玩家可见，昵称、姿态、语音和歌曲状态仅在同房成员间转发。进歌不切房。
+
+- 一服最多同时保留 16 间房，包含常驻大厅。其余房间无人 30 秒后回收，服务重启后仅保留默认大厅。建房达到上限或目标已过期时保留原房间。
+- 换房保留连接，超时重连会进入默认大厅。房间编号只在本次服务运行期间有效。玩家编号仍来自全服槽位。
+- 旧客户端连接新服务端时只进默认大厅。新客户端连接不支持房间的旧服时可继续使用已有功能，房间操作不可用。
+- 当前已在本机验证房间协议、切换和隔离。菜单的 VR 排版和双人跨设备切房仍需实测。
 
 ## VR 操作
 

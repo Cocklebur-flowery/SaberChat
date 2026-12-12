@@ -1,15 +1,36 @@
 <vertical pref-width="90" spacing="1" horizontal-fit="PreferredSize">
-  <text text="SaberChat" font-size="6" align="Center" />
-  <text id="status" text="Offline" font-size="4" align="Center" />
-  <string-setting text="Server IPv4" value="server" apply-on-change="true" />
-  <string-setting text="Nickname" value="nickname" apply-on-change="true" />
-  <horizontal spacing="3">
-    <button text="Connect" on-click="join" />
-    <button text="Disconnect" on-click="leave" />
-  </horizontal>
   <horizontal spacing="2">
-    <button text="Toggle Mic" on-click="toggle-mic" />
-    <text id="mic-status" text="Mic off" font-size="3.5" align="Center" />
+    <button text="Server" on-click="server-tab" pref-width="40" />
+    <button text="Rooms" on-click="rooms-tab" pref-width="40" />
   </horizontal>
-  <text id="players" text="" font-size="3.5" align="Center" pref-width="87" />
+  <text id="status" text="Offline" font-size="4" align="Center" />
+  <vertical id="connection-panel" spacing="1" pref-width="90">
+    <string-setting text="Server IPv4" value="server" apply-on-change="true" />
+    <string-setting text="Nickname" value="nickname" apply-on-change="true" />
+    <horizontal spacing="3">
+      <button text="Connect" on-click="join" />
+      <button text="Disconnect" on-click="leave" />
+    </horizontal>
+    <horizontal spacing="2">
+      <button text="Toggle Mic" on-click="toggle-mic" />
+      <text id="mic-status" text="Mic off" font-size="3.5" align="Center" />
+    </horizontal>
+    <text id="players" text="" font-size="3.5" align="Center" pref-width="87" />
+  </vertical>
+  <vertical id="rooms-panel" spacing="0.5" pref-width="90">
+    <text id="location" text="" font-size="3.6" align="Center" />
+    <horizontal spacing="1">
+      <button text="Prev" on-click="world-prev" pref-width="20" />
+      <text id="world" text="" font-size="4" align="Center" pref-width="42" />
+      <button text="Next" on-click="world-next" pref-width="20" />
+    </horizontal>
+    <button id="room-a" text="Room 1" on-click="room-a" pref-width="84" />
+    <button id="room-b" text="Room 2" on-click="room-b" pref-width="84" />
+    <button id="room-c" text="Room 3" on-click="room-c" pref-width="84" />
+    <horizontal spacing="1">
+      <button id="page" text="Page" on-click="page-next" pref-width="24" />
+      <button id="create" text="Create" on-click="create-room" pref-width="29" />
+      <button id="lobby" text="Lobby" on-click="return-lobby" pref-width="29" />
+    </horizontal>
+  </vertical>
 </vertical>

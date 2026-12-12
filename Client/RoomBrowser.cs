@@ -16,9 +16,50 @@ namespace SaberChat
         internal byte Result { get; private set; }
         internal bool Switching => pending != null && pending[13] != RoomProtocol.Browse;
 
+        private const int PageSize = 3;
+        internal int SelectedWorld { get; private set; }
+        internal int Page { get; private set; }
+        internal int Pages => Math.Max(1, (VisibleCount + PageSize - 1) / PageSize);
+        internal int VisibleCount
+        {
+            get
+            {
+                int count = 0;
+                foreach (var room in Entries) if (room.World == SelectedWorld) count++;
+                return count;
+            }
+        }
+
+        internal void SelectWorld(int delta)
+        {
+            int count = RoomProtocol.Worlds.Length;
+            SelectedWorld = (SelectedWorld + count + delta) % count;
+            Page = 0;
+            Result = RoomProtocol.Ok;
+        }
+
+        internal void StepPage(int delta) => Page = (Page + Pages + delta) % Pages;
+
+        internal RoomProtocol.Room Row(int row)
+        {
+            int index = Page * PageSize + row;
+            foreach (var room in Entries)
+                if (room.World == SelectedWorld && index-- == 0) return room;
+            return default;
+        }
+
+        internal string Location()
+        {
+            foreach (var room in Entries)
+                if (room.Id == Current)
+                    return $"{RoomProtocol.Worlds[room.World]} #{room.Id}   {room.Count} here";
+            return "";
+        }
+
         internal void Reset()
         {
             pending = null;
+            SelectedWorld = Page = 0;
             next = 0;
             Current = Membership = 0;
             Result = RoomProtocol.Ok;
@@ -53,6 +94,18 @@ namespace SaberChat
             next = now + 1;
             Entries = RoomProtocol.Rooms(data);
             Current = RoomProtocol.Read(data, 13);
+            if (changed || Membership == 0)
+            {
+                foreach (var room in Entries)
+                    if (room.Id == Current) SelectedWorld = room.World;
+                Page = 0;
+                for (int i = 0; i < Pages; i++)
+                {
+                    Page = i;
+                    if (Row(0).Id == Current || Row(1).Id == Current || Row(2).Id == Current) break;
+                }
+            }
+            Page = Math.Min(Page, Pages - 1);
             Membership = membership;
             Capacity = data[18];
             for (int i = 1; i <= Protocol.Limit; i++)
