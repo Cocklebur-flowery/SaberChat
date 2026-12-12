@@ -54,8 +54,8 @@ namespace SaberChat
 
             void Remove(Session session)
             {
-                sessions.Remove(session);
                 Relay(Protocol.Packet(Protocol.Leave), session);
+                sessions.Remove(session, Environment.TickCount64);
                 Console.WriteLine($"Left {session.Slot} session={session.Id}");
             }
 
@@ -63,6 +63,7 @@ namespace SaberChat
             while (true)
             {
                 long now = Environment.TickCount64;
+                sessions.Directory.Collect(now);
                 for (int i = 1; i <= sessions.Capacity; i++)
                 {
                     var peer = sessions[i];

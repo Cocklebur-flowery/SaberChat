@@ -9,6 +9,7 @@ namespace SaberChat
         internal readonly Guid Id = Guid.NewGuid();
         internal readonly byte Slot;
         internal readonly IPEndPoint Endpoint;
+        internal WorldDirectory.Room Room;
         internal long LastActivity;
         internal bool AcceptsNames;
         internal bool AcceptsVoice;
@@ -30,6 +31,7 @@ namespace SaberChat
     internal sealed class SessionTable
     {
         private readonly Session[] slots;
+        internal readonly WorldDirectory Directory = new WorldDirectory();
         internal int Capacity => slots.Length - 1;
         internal Session this[int slot] => slots[slot];
 
@@ -61,14 +63,18 @@ namespace SaberChat
             {
                 if (slots[slot] != null) continue;
                 created = true;
-                return slots[slot] = new Session(slot, source, now);
+                var session = new Session(slot, source, now);
+                Directory.Enter(session);
+                return slots[slot] = session;
             }
             return null;
         }
 
-        internal void Remove(Session session)
+        internal void Remove(Session session, long now)
         {
-            if (slots[session.Slot] == session) slots[session.Slot] = null;
+            if (slots[session.Slot] != session) return;
+            WorldDirectory.Leave(session, now);
+            slots[session.Slot] = null;
         }
     }
 }
