@@ -1,0 +1,66 @@
+<vertical id="pinyin-keyboard" spacing="0.6" pref-width="94" horizontal-fit="PreferredSize">
+  <text id="draft" text="" font-size="3.6" pref-width="92" pref-height="5" align="Center" />
+  <text id="composition" text="Pinyin" font-size="3.4" color="#58E5FF" pref-height="4.5" align="Center" />
+  <horizontal spacing="0.5">
+    <button text="Prev" pref-width="12" pref-height="6.5" />
+    <button text="1" pref-width="12" pref-height="6.5" />
+    <button text="2" pref-width="12" pref-height="6.5" />
+    <button text="3" pref-width="12" pref-height="6.5" />
+    <button text="4" pref-width="12" pref-height="6.5" />
+    <button text="5" pref-width="12" pref-height="6.5" />
+    <button text="Next" pref-width="12" pref-height="6.5" />
+  </horizontal>
+  <horizontal spacing="0.5">
+    <button text="1" pref-width="8.5" pref-height="6.5" />
+    <button text="2" pref-width="8.5" pref-height="6.5" />
+    <button text="3" pref-width="8.5" pref-height="6.5" />
+    <button text="4" pref-width="8.5" pref-height="6.5" />
+    <button text="5" pref-width="8.5" pref-height="6.5" />
+    <button text="6" pref-width="8.5" pref-height="6.5" />
+    <button text="7" pref-width="8.5" pref-height="6.5" />
+    <button text="8" pref-width="8.5" pref-height="6.5" />
+    <button text="9" pref-width="8.5" pref-height="6.5" />
+    <button text="0" pref-width="8.5" pref-height="6.5" />
+  </horizontal>
+  <horizontal spacing="0.5">
+    <button text="Q" pref-width="8.5" pref-height="6.5" />
+    <button text="W" pref-width="8.5" pref-height="6.5" />
+    <button text="E" pref-width="8.5" pref-height="6.5" />
+    <button text="R" pref-width="8.5" pref-height="6.5" />
+    <button text="T" pref-width="8.5" pref-height="6.5" />
+    <button text="Y" pref-width="8.5" pref-height="6.5" />
+    <button text="U" pref-width="8.5" pref-height="6.5" />
+    <button text="I" pref-width="8.5" pref-height="6.5" />
+    <button text="O" pref-width="8.5" pref-height="6.5" />
+    <button text="P" pref-width="8.5" pref-height="6.5" />
+  </horizontal>
+  <horizontal spacing="0.5">
+    <button text="A" pref-width="8.5" pref-height="6.5" />
+    <button text="S" pref-width="8.5" pref-height="6.5" />
+    <button text="D" pref-width="8.5" pref-height="6.5" />
+    <button text="F" pref-width="8.5" pref-height="6.5" />
+    <button text="G" pref-width="8.5" pref-height="6.5" />
+    <button text="H" pref-width="8.5" pref-height="6.5" />
+    <button text="J" pref-width="8.5" pref-height="6.5" />
+    <button text="K" pref-width="8.5" pref-height="6.5" />
+    <button text="L" pref-width="8.5" pref-height="6.5" />
+  </horizontal>
+  <horizontal spacing="0.5">
+    <button text="ABC" pref-width="12" pref-height="6.5" />
+    <button text="Z" pref-width="8.5" pref-height="6.5" />
+    <button text="X" pref-width="8.5" pref-height="6.5" />
+    <button text="C" pref-width="8.5" pref-height="6.5" />
+    <button text="V" pref-width="8.5" pref-height="6.5" />
+    <button text="B" pref-width="8.5" pref-height="6.5" />
+    <button text="N" pref-width="8.5" pref-height="6.5" />
+    <button text="M" pref-width="8.5" pref-height="6.5" />
+    <button text="Del" pref-width="14" pref-height="6.5" />
+  </horizontal>
+  <horizontal spacing="0.5">
+    <button text="EN" pref-width="14" pref-height="6.5" />
+    <button text="Space" pref-width="25" pref-height="6.5" />
+    <button text="Clear" pref-width="15.5" pref-height="6.5" />
+    <button text="Cancel" pref-width="17" pref-height="6.5" />
+    <button text="OK" pref-width="16" pref-height="6.5" />
+  </horizontal>
+</vertical>

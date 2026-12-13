@@ -22,6 +22,18 @@ namespace SaberChat
 
         [UIValue("server")] private string Server { get => owner.server; set { owner.server = value; owner.version++; } }
         [UIValue("nickname")] private string Nickname { get => owner.nickname; set { owner.nickname = value; owner.version++; } }
+        [UIValue("pinyin-keyboard")]
+        private bool PinyinKeyboardEnabled
+        {
+            get => KeyboardSettings.Enabled;
+            set
+            {
+                if (KeyboardSettings.Enabled == value) return;
+                KeyboardSettings.Enabled = value;
+                owner.version++;
+                Refresh();
+            }
+        }
         [UIComponent("status")] private TMP_Text status = null;
         [UIComponent("mic-status")] private TMP_Text micStatus = null;
         [UIComponent("players")] private TMP_Text players = null;
@@ -39,11 +51,10 @@ namespace SaberChat
         private readonly uint[] displayed = new uint[3];
         private enum Tab { Server, Rooms, Home, Players, Avatar, Voice, Keyboard }
         [UIObject("keyboard-panel")] private GameObject keyboardPanel = null;
-        [UIComponent("draft")] private TMP_Text draft = null;
-        [UIComponent("composition")] private TMP_Text composition = null;
+        [UIObject("pinyin-button")] private GameObject pinyinButton = null;
         private PinyinKeyboard keyboard;
         private Tab tab;
-        private int version, synced = -1;
+        private int version, synced = -1, syncedKeyboard = -1;
         [UIObject("home-panel")] private GameObject homePanel = null;
         [UIObject("players-panel")] private GameObject playersPanel = null;
         [UIObject("voice-panel")] private GameObject voicePanel = null;
@@ -96,7 +107,8 @@ namespace SaberChat
         private void Refresh()
         {
             if (!status || !connectionPanel || !roomsPanel) return;
-            if (synced != owner.version)
+            int keyboardState = KeyboardSettings.Enabled ? 1 : 0;
+            if (synced != owner.version || syncedKeyboard != keyboardState)
             {
                 foreach (var field in connectionPanel.GetComponentsInChildren<BeatSaberMarkupLanguage.Components.Settings.StringSetting>(true))
                 {
@@ -104,8 +116,15 @@ namespace SaberChat
                     if (field.TextMesh && field.Text == Nickname)
                         ChineseText.Set(field.TextMesh, Nickname);
                 }
+                foreach (var toggle in connectionPanel.GetComponentsInChildren<BeatSaberMarkupLanguage.Components.Settings.ToggleSetting>(true))
+                    toggle.ReceiveValue();
                 synced = owner.version;
+                syncedKeyboard = keyboardState;
             }
+            if (homePanel && tab == Tab.Keyboard && !KeyboardSettings.Enabled)
+                tab = Tab.Server;
+            if (pinyinButton && pinyinButton.activeSelf != KeyboardSettings.Enabled)
+                pinyinButton.SetActive(KeyboardSettings.Enabled);
             bool browsing = tab == Tab.Rooms;
             if (connectionPanel.activeSelf != (tab == Tab.Server)) connectionPanel.SetActive(tab == Tab.Server);
             if (homePanel)
@@ -153,7 +172,7 @@ namespace SaberChat
         }
 
         [UIAction("post-parse")]
-        private void Parsed() { synced = -1; Refresh(); }
+        private void Parsed() { synced = -1; syncedKeyboard = -1; Refresh(); }
 
         [UIAction("server-tab")]
         private void ServerTab() { tab = Tab.Server; Refresh(); }
@@ -164,16 +183,21 @@ namespace SaberChat
         [UIAction("pinyin")]
         private void EditNickname()
         {
+            if (!KeyboardSettings.Enabled) return;
             tab = Tab.Keyboard;
             Refresh();
             if (keyboard == null)
-                keyboard = new PinyinKeyboard(keyboardPanel, draft, composition, value =>
+                keyboard = PinyinKeyboard.Create(keyboardPanel, value =>
                 {
-                    if (value != null) Nickname = value;
+                    Nickname = value;
+                    error = null;
+                    ServerTab();
+                }, () =>
+                {
                     error = null;
                     ServerTab();
                 });
-            keyboard.Open(Nickname);
+            keyboard.Open(Nickname, 16);
         }
 
         [UIAction("home-tab")]

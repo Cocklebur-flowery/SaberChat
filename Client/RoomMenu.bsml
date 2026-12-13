@@ -7,6 +7,7 @@
   <vertical id="connection-panel" spacing="1" pref-width="90">
     <string-setting text="Server IPv4" value="server" apply-on-change="true" />
     <string-setting text="Nickname" value="nickname" apply-on-change="true" />
+    <toggle-setting text="Pinyin keyboard" value="pinyin-keyboard" apply-on-change="true" />
     <horizontal spacing="3">
       <button text="Connect" on-click="join" />
       <button text="Disconnect" on-click="leave" />

@@ -1,5 +1,6 @@
 using IPA;
 using UnityEngine;
+using Config = IPA.Config.Config;
 using Logger = IPA.Logging.Logger;
 
 namespace SaberChat
@@ -11,7 +12,11 @@ namespace SaberChat
         private GameObject root;
 
         [Init]
-        public Plugin(Logger logger) => log = logger;
+        public Plugin(Logger logger, Config config)
+        {
+            log = logger;
+            KeyboardSettings.Initialize(config);
+        }
 
         [OnStart]
         public void Start()

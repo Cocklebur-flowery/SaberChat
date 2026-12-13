@@ -29,64 +29,13 @@
         <text text="CONNECTION" color="#58E5FF" align="Center" />
         <string-setting text="Server IPv4" value="server" apply-on-change="true" />
         <string-setting text="Nickname" value="nickname" apply-on-change="true" />
-        <button text="Pinyin / Chinese nickname" on-click="pinyin" pref-width="70" />
+        <button id="pinyin-button" text="Pinyin / Chinese nickname" on-click="pinyin" pref-width="70" />
         <horizontal spacing="3">
           <button text="Connect" on-click="join" />
           <button text="Disconnect" on-click="leave" />
         </horizontal>
       </vertical>
-      <vertical id="keyboard-panel" spacing="1" pref-width="94">
-        <text id="draft" text="Name" font-size="3.6" pref-width="92" align="Center" />
-        <text id="composition" text="Pinyin" font-size="3.4" color="#58E5FF" align="Center" />
-        <horizontal spacing="0.5">
-          <button text="Prev" pref-width="12" pref-height="7" />
-          <button text="1" pref-width="12" pref-height="7" />
-          <button text="2" pref-width="12" pref-height="7" />
-          <button text="3" pref-width="12" pref-height="7" />
-          <button text="4" pref-width="12" pref-height="7" />
-          <button text="5" pref-width="12" pref-height="7" />
-          <button text="Next" pref-width="12" pref-height="7" />
-        </horizontal>
-        <horizontal spacing="0.5">
-          <button text="Q" pref-width="8.5" pref-height="7" />
-          <button text="W" pref-width="8.5" pref-height="7" />
-          <button text="E" pref-width="8.5" pref-height="7" />
-          <button text="R" pref-width="8.5" pref-height="7" />
-          <button text="T" pref-width="8.5" pref-height="7" />
-          <button text="Y" pref-width="8.5" pref-height="7" />
-          <button text="U" pref-width="8.5" pref-height="7" />
-          <button text="I" pref-width="8.5" pref-height="7" />
-          <button text="O" pref-width="8.5" pref-height="7" />
-          <button text="P" pref-width="8.5" pref-height="7" />
-        </horizontal>
-        <horizontal spacing="0.5">
-          <button text="A" pref-width="8.5" pref-height="7" />
-          <button text="S" pref-width="8.5" pref-height="7" />
-          <button text="D" pref-width="8.5" pref-height="7" />
-          <button text="F" pref-width="8.5" pref-height="7" />
-          <button text="G" pref-width="8.5" pref-height="7" />
-          <button text="H" pref-width="8.5" pref-height="7" />
-          <button text="J" pref-width="8.5" pref-height="7" />
-          <button text="K" pref-width="8.5" pref-height="7" />
-          <button text="L" pref-width="8.5" pref-height="7" />
-        </horizontal>
-        <horizontal spacing="0.5">
-          <button text="Z" pref-width="8.5" pref-height="7" />
-          <button text="X" pref-width="8.5" pref-height="7" />
-          <button text="C" pref-width="8.5" pref-height="7" />
-          <button text="V" pref-width="8.5" pref-height="7" />
-          <button text="B" pref-width="8.5" pref-height="7" />
-          <button text="N" pref-width="8.5" pref-height="7" />
-          <button text="M" pref-width="8.5" pref-height="7" />
-        </horizontal>
-        <horizontal spacing="0.5">
-          <button text="EN" pref-width="17" pref-height="7" />
-          <button text="Del" pref-width="17" pref-height="7" />
-          <button text="Clear" pref-width="17" pref-height="7" />
-          <button text="Cancel" pref-width="17" pref-height="7" />
-          <button text="OK" pref-width="17" pref-height="7" />
-        </horizontal>
-      </vertical>
+      <vertical id="keyboard-panel" pref-width="94" />
       <vertical id="players-panel" spacing="2">
         <text text="IN THIS ROOM" color="#58E5FF" align="Center" />
         <text id="players" text="" font-size="3.6" align="Center" pref-width="90" />
