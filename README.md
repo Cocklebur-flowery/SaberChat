@@ -2,9 +2,9 @@
 
 在 Beat Saber 里和朋友见面、走动、聊天，随时进入一首歌，打完继续留在同一个房间。SaberChat 由 Windows PCVR 客户端 Mod 和独立的 .NET 私服组成。玩家保留本机的谱面、音频时钟和切块判定，服主自己运行服务器。
 
-**当前版本为 v0.8.0 开发原型。** 只面向 Beat Saber `1.40.8_7379`。同一台服务器最多同时容纳 8 人，玩家可以浏览世界、创建房间并在房间之间切换。当前世界共用游戏内置场景。自定义场景、第三方玩法插件和 Lua 尚未交付。
+**当前版本为 v0.8.0 开发原型。** 只面向 Beat Saber `1.40.8_7379`。同一台服务器最多同时容纳 8 人，玩家可以浏览世界、创建房间并在房间之间切换。当前世界共用游戏内置场景，服务端已提供可信 C# 插件宿主、独立 MIT 接口与示例插件（见 F3 阶段文档）。自定义场景与 Lua 尚未交付。
 
-[设计与边界](Docs/Design.md) · [路线图与验收](Docs/Roadmap.md) · [参与开发](CONTRIBUTING.md) · [第三方组件](THIRD_PARTY_NOTICES.md)
+[设计与边界](Docs/Design.md) · [路线图与验收](Docs/Roadmap.md) · [服务端插件](Docs/Plugins.md) · [参与开发](CONTRIBUTING.md) · [第三方组件](THIRD_PARTY_NOTICES.md)
 
 ## 现在可以做什么
 
@@ -119,6 +119,6 @@ MSBuild.exe Client\SaberChat.csproj /t:Build "/p:BeatSaberDir=D:\Games\Beat Sabe
 
 ## 许可证
 
-除另有标记外，SaberChat 贡献者按 [GNU GPL 第 3 版，仅限该版本](LICENSE)（`GPL-3.0-only`）授予你使用、修改和再分发本项目自有代码及文档的权利，并附带[独立插件额外许可](PLUGIN_EXCEPTION)。项目按现状提供，不附带担保。符合条件的独立插件可采用作者选择的许可证，包括商业闭源许可。发布核心修改时仍须遵守 GPLv3。未来独立 API 和示例的 MIT 授权计划见[设计文档](Docs/Design.md#开源与生态)。
+除另有标记外，SaberChat 贡献者按 [GNU GPL 第 3 版，仅限该版本](LICENSE)（`GPL-3.0-only`）授予你使用、修改和再分发本项目自有代码及文档的权利，并附带[独立插件额外许可](PLUGIN_EXCEPTION)。项目按现状提供，不附带担保。符合条件的独立插件可采用作者选择的许可证，包括商业闭源许可。发布核心修改时仍须遵守 GPLv3。独立服务端插件接口（[API/LICENSE](API/LICENSE)）与独立示例插件（[Examples/LICENSE](Examples/LICENSE)）按 MIT 许可提供，详情见[服务端插件文档](Docs/Plugins.md)与[设计文档](Docs/Design.md#开源与生态)。
 
 本仓库不包含 Beat Saber 本体、游戏程序集、第三方 Mod 二进制、音乐、曲库或第三方世界。
