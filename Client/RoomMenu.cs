@@ -127,7 +127,18 @@ namespace SaberChat
                 }
             }
             if (roomsPanel.activeSelf != browsing) roomsPanel.SetActive(browsing);
-            status.text = tab == Tab.Server && error != null ? error : room.Status;
+            string message = room.Status;
+            if (homePanel && tab == Tab.Server)
+            {
+                bool pending = Nickname != room.Nickname || Server != room.Host;
+                if (pending)
+                    message = room.Connected ? "已连接 · 点 Connect 应用修改" : "待连接 · 点 Connect 应用昵称";
+                else if (room.Connecting) message = "正在连接 " + room.Host;
+                else if (room.Connected) message = "已连接 · 当前昵称 " +
+                    (room.Nickname.Length == 0 ? "Player" : room.Nickname);
+                else message = "离线 · 点 Connect 连接";
+            }
+            ChineseText.Set(status, tab == Tab.Server && error != null ? error : message);
             if (browsing)
             {
                 RefreshRooms();
@@ -250,6 +261,7 @@ namespace SaberChat
         private void Join()
         {
             error = room.Connect(Server, Nickname);
+            if (error == null) { Server = room.Host; Nickname = room.Nickname; }
             Refresh();
         }
 

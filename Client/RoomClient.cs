@@ -34,6 +34,8 @@ namespace SaberChat
 
         internal string Host { get; private set; } = "127.0.0.1";
         internal string Nickname { get; private set; } = "";
+        internal bool Connected => slot != 0;
+        internal bool Connecting => udp != null && slot == 0;
         internal string Status => udp == null ? "Offline" :
             (slot == 0 ? "Connecting to " : "Connected to ") + Host + ":" + Protocol.Port;
 
