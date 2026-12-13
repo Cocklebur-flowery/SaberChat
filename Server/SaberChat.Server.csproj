@@ -4,8 +4,10 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <ProjectReference Include="../API/SaberChat.API.csproj" />
     <Compile Include="../Shared/Protocol.cs" Link="Protocol.cs" />
     <Compile Include="../Shared/RoomProtocol.cs" Link="RoomProtocol.cs" />
     <Compile Include="../Shared/NoticeProtocol.cs" Link="NoticeProtocol.cs" />
+    <None Include="../API/LICENSE" Link="SaberChat.API.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

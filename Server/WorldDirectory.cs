@@ -29,10 +29,22 @@ namespace SaberChat
 
         internal void Enter(Session player) => Move(player, rooms[0], 0);
 
+        internal static string WorldName(uint world) =>
+            world < RoomProtocol.Worlds.Length ? RoomProtocol.Worlds[world] : string.Empty;
+
+        internal bool CanCreate(uint world) =>
+            world < RoomProtocol.Worlds.Length && rooms.Count < MaxRooms && nextId < uint.MaxValue;
+
+        internal Room Find(uint id)
+        {
+            foreach (var room in rooms)
+                if (room.Id == id) return room;
+            return null;
+        }
+
         internal bool Create(Session player, uint world, long now)
         {
-            if (world >= RoomProtocol.Worlds.Length || rooms.Count >= MaxRooms || nextId == uint.MaxValue)
-                return false;
+            if (!CanCreate(world)) return false;
             var room = new Room(++nextId, (byte)world);
             rooms.Add(room);
             Move(player, room, now);
@@ -41,13 +53,10 @@ namespace SaberChat
 
         internal bool Join(Session player, uint id, long now)
         {
-            foreach (var room in rooms)
-            {
-                if (room.Id != id) continue;
-                Move(player, room, now);
-                return true;
-            }
-            return false;
+            var room = Find(id);
+            if (room == null) return false;
+            Move(player, room, now);
+            return true;
         }
 
         private void Move(Session player, Room target, long now)
