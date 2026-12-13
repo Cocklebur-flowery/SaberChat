@@ -10,6 +10,7 @@ namespace SaberChat
     {
         private readonly Logger log;
         private GameObject root;
+        private HarmonyLib.Harmony keyboards;
 
         [Init]
         public Plugin(Logger logger, Config config)
@@ -28,11 +29,14 @@ namespace SaberChat
             var room = root.AddComponent<RoomClient>();
             room.Initialize(log);
             root.AddComponent<RoomMenu>().Initialize(room, log);
+            keyboards = new HarmonyLib.Harmony("SaberChat.Keyboard");
+            NativeKeyboard.Install(keyboards);
         }
 
         [OnExit]
         public void Exit()
         {
+            keyboards?.UnpatchSelf();
             if (root != null) Object.Destroy(root);
         }
     }
