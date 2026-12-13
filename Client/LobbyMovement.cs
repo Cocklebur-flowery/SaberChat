@@ -10,7 +10,7 @@ namespace SaberChat
         private Transform rig, head, left, right;
         private Vector3 homePosition, displacement;
         private Quaternion homeRotation, yaw = Quaternion.identity;
-        private bool active, clickHeld, turned;
+        private bool active, clickHeld, turned, waitForCenter;
 
         private bool Bind()
         {
@@ -62,7 +62,8 @@ namespace SaberChat
             l.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool click);
             bool toggle = click && !clickHeld;
             clickHeld = click;
-            if (blocked) return;
+            if (blocked) waitForCenter = true;
+            if (waitForCenter) toggle = false;
             if (toggle && !active)
             {
                 if (!Bind())
@@ -74,11 +75,10 @@ namespace SaberChat
                 log.Info($"M2 movement enabled on {rig.name}");
                 return;
             }
-            if (!active) return;
-            if (toggle || !rig || !head || !left || !right || !head.IsChildOf(rig) ||
+            if (active && (toggle || !rig || !head || !left || !right || !head.IsChildOf(rig) ||
                 !left.IsChildOf(rig) || !right.IsChildOf(rig) ||
                 !InputDevices.GetDeviceAtXRNode(XRNode.Head).TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) ||
-                !tracked)
+                !tracked))
             {
                 Restore();
                 return;
@@ -86,6 +86,12 @@ namespace SaberChat
 
             l.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 move);
             r.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 turn);
+            if (waitForCenter)
+            {
+                if (!blocked && move.magnitude < .2f && turn.magnitude < .25f) waitForCenter = false;
+                return;
+            }
+            if (!active) return;
             if (Mathf.Abs(turn.x) < .35f) turned = false;
             if (!turned && Mathf.Abs(turn.x) > .75f)
             {

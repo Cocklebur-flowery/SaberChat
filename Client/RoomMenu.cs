@@ -53,7 +53,7 @@ namespace SaberChat
         internal void Initialize(RoomClient client, Logger logger)
         {
             owner = this;
-            client.Menu = social = new SocialMenu(this);
+            client.Menu = social = new SocialMenu(this, client);
             room = client;
             log = logger;
             Server = client.Host;

@@ -13,12 +13,16 @@ namespace SaberChat
         private readonly MenuButton button;
         private MenuButtons buttons;
         private FloatingScreen screen;
-        private bool held, armed;
-        internal bool BlockMovement => screen && screen.gameObject.activeSelf;
+        private readonly RoomClient client;
+        private StickGesture gesture;
+        private ActionWheel wheel;
+        private bool resumePanel;
+        internal bool BlockMovement => gesture.Held || screen && screen.gameObject.activeSelf;
 
-        internal SocialMenu(RoomMenu source)
+        internal SocialMenu(RoomMenu source, RoomClient client)
         {
             this.source = source;
+            this.client = client;
             button = new MenuButton("SaberChat", Toggle);
         }
 
@@ -39,21 +43,62 @@ namespace SaberChat
             {
                 if (screen) Object.Destroy(screen.gameObject);
                 screen = null;
-                armed = held = false;
+                if (wheel) wheel.Dispose();
+                wheel = null;
+                resumePanel = false;
+                gesture = default;
                 return;
             }
             var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
-            if (!right.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool click))
+            var camera = Camera.main;
+            bool wasOpen = gesture.Open;
+            if (!camera || !right.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !right.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool click) ||
+                !right.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis))
             {
-                armed = held = false;
+                gesture = default;
+                if (wasOpen) EndWheel(true);
                 return;
             }
-            if (!click)
+            int result = gesture.Tick(click, Time.unscaledTime, axis.x, axis.y);
+            if (gesture.Open)
             {
-                if (held) Toggle();
-                armed = true;
+                if (!wasOpen)
+                {
+                    if (!wheel) wheel = ActionWheel.Create();
+                    resumePanel = screen && screen.gameObject.activeSelf;
+                    if (resumePanel) screen.gameObject.SetActive(false);
+                }
+                wheel.Show(camera.transform, gesture.Highlight);
+                return;
             }
-            held = armed && click;
+            if (wasOpen) EndWheel(result == StickGesture.None);
+            switch (result)
+            {
+                case StickGesture.Toggle:
+                case 0: Toggle(); break;
+                case 1: client.ToggleMic(); client.Notify(client.MicStatus); break;
+                case 2: client.Recenter(); client.Notify("Movement reset"); break;
+                case 3:
+                    client.ShowNames = !client.ShowNames;
+                    client.Notify(client.ShowNames ? "Nameplates on" : "Nameplates off");
+                    break;
+                case 4:
+                    client.ShowModels = !client.ShowModels;
+                    client.Notify(client.ShowModels ? "Avatars on" : "Avatars off");
+                    break;
+                case 5:
+                    Toggle();
+                    if (screen) screen.GetComponent<RoomMenu>().AvatarTab();
+                    break;
+            }
+        }
+
+        private void EndWheel(bool cancelled)
+        {
+            if (wheel) wheel.Hide();
+            if (cancelled && resumePanel && screen) screen.gameObject.SetActive(true);
+            resumePanel = false;
         }
 
         private void Parse()
@@ -98,6 +143,7 @@ namespace SaberChat
         internal void Dispose()
         {
             buttons?.UnregisterButton(button);
+            if (wheel) wheel.Dispose();
             if (screen) Object.Destroy(screen.gameObject);
         }
     }

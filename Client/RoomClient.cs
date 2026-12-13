@@ -167,7 +167,7 @@ namespace SaberChat
 
         private void LateUpdate()
         {
-            if (slot == 0) return;
+            if (slot == 0 && (!notice || !notice.gameObject.activeSelf)) return;
             float now = Time.realtimeSinceStartup;
             var camera = Camera.main;
             foreach (var player in players) player?.Render(camera, now, ShowModels, ShowNames);
@@ -176,7 +176,9 @@ namespace SaberChat
             else notice.transform.SetPositionAndRotation(camera.transform.TransformPoint(0, .36f, 1.6f), camera.transform.rotation);
         }
 
-        private void Notify(string message)
+        internal void Recenter() => movement.Restore();
+
+        internal void Notify(string message)
         {
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "MainMenu") return;
             if (!notice) notice = RemotePlayer.Label(transform);
