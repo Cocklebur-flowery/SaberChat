@@ -5,7 +5,7 @@ namespace SaberChat.API
 {
     public static class SaberChatApi
     {
-        public const int Version = 1;
+        public const int Version = 2;
     }
 
     public readonly struct PluginInfo
@@ -84,6 +84,11 @@ namespace SaberChat.API
         IReadOnlyList<RoomSnapshot> GetRooms();
         bool TryGetRoom(uint roomId, out RoomSnapshot room);
         IReadOnlyList<SessionSnapshot> GetRoomMembers(uint roomId);
+        IReadOnlyList<EntitySnapshot> GetRoomEntities(uint roomId);
+        bool TryGetEntity(uint roomId, uint entityId, out EntitySnapshot entity);
+        bool SpawnEntity(uint roomId, EntitySpec spec, out EntitySnapshot entity);
+        bool UpdateEntity(uint roomId, uint entityId, EntitySpec spec, out EntitySnapshot entity);
+        bool RemoveEntity(uint roomId, uint entityId);
 
         bool SendNotice(Guid sessionId, string message);
         bool RegisterCommand(string name, string description, Action<CommandContext> handler);

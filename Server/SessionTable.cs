@@ -103,8 +103,8 @@ namespace SaberChat
             UsesRooms && Membership != 0 && SpaceMembership == Membership &&
             now >= LastSpaceReady && now - LastSpaceReady < Protocol.TimeoutMs;
 
-        internal bool IsSpaceSynced(long now) =>
-            IsSpaceReady(now) && SpaceRevision != 0;
+        internal bool IsSpaceSynced(uint roomRevision, long now) =>
+            IsSpaceReady(now) && roomRevision != 0 && SpaceRevision == roomRevision;
 
         internal void MarkSpaceReady(uint reportedRevision, long now)
         {
@@ -115,16 +115,21 @@ namespace SaberChat
 
         internal void RecordPose(byte[] data, long now)
         {
-            byte mask = data[5];
-            if (mask == 0 || Membership == 0) return;
+            if (Membership == 0) return;
             uint seq = BitConverter.ToUInt32(data, 6);
             if (poseMembership == Membership && hasPose && unchecked((int)(seq - lastPoseSequence)) <= 0)
                 return;
+            byte mask = data[5];
             poseMembership = Membership;
             lastPoseSequence = seq;
-            lastPoseTime = now;
             poseMask = mask;
             hasPose = true;
+            if (mask == 0)
+            {
+                lastPoseTime = 0;
+                return;
+            }
+            lastPoseTime = now;
             for (int i = 0; i < 3; i++)
             {
                 if ((mask & (1 << i)) == 0) continue;

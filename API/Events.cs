@@ -12,6 +12,8 @@ namespace SaberChat.API
         event Action<RoomJoinRequest> BeforeJoinRoom;
         event Action<RoomJoinedEvent> RoomJoined;
         event Action<RoomJoinRejectedEvent> RoomJoinRejected;
+        event Action<RoomDestroyedEvent> RoomDestroyed;
+        event Action<EntityInteractedEvent> EntityInteracted;
     }
 
     public readonly struct SessionJoinedEvent
@@ -148,6 +150,30 @@ namespace SaberChat.API
             TargetRoom = targetRoom;
             this.reason = reason ?? string.Empty;
             CancelledByPlugin = cancelledByPlugin;
+        }
+    }
+
+    public readonly struct RoomDestroyedEvent
+    {
+        public RoomSnapshot Room { get; }
+
+        public RoomDestroyedEvent(RoomSnapshot room)
+        {
+            Room = room;
+        }
+    }
+
+    public readonly struct EntityInteractedEvent
+    {
+        public SessionSnapshot Session { get; }
+        public RoomSnapshot Room { get; }
+        public EntitySnapshot Entity { get; }
+
+        public EntityInteractedEvent(SessionSnapshot session, RoomSnapshot room, EntitySnapshot entity)
+        {
+            Session = session;
+            Room = room;
+            Entity = entity;
         }
     }
 }

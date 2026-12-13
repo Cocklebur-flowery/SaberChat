@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace SaberChat
@@ -78,14 +79,16 @@ namespace SaberChat
             if (--old.Count == 0) old.EmptySince = now;
         }
 
-        internal void Collect(long now)
+        internal void Collect(long now, Action<Room> onDestroyed = null)
         {
             // The first entry is the permanent lobby.
             for (int i = rooms.Count - 1; i > 0; i--)
                 if (rooms[i].Count == 0 && now - rooms[i].EmptySince >= IdleMs)
                 {
-                    rooms[i].Space.Clear();
+                    var room = rooms[i];
+                    room.Space.Clear();
                     rooms.RemoveAt(i);
+                    onDestroyed?.Invoke(room);
                 }
         }
     }

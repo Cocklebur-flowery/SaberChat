@@ -17,6 +17,7 @@ namespace SaberChat
 
         private readonly SessionTable sessions;
         private readonly Func<Guid, string, bool> sendNotice;
+        private readonly Action<WorldDirectory.Room, RoomSpace.DeltaRecord> onSpaceDelta;
         private readonly string pluginsDirectory;
         private readonly List<PluginEntry> plugins = new List<PluginEntry>();
         private readonly Dictionary<string, CommandEntry> commands =
@@ -30,12 +31,16 @@ namespace SaberChat
         private readonly EventSlot<RoomJoinRequest> beforeJoinRoom = new EventSlot<RoomJoinRequest>();
         private readonly EventSlot<RoomJoinedEvent> roomJoined = new EventSlot<RoomJoinedEvent>();
         private readonly EventSlot<RoomJoinRejectedEvent> roomJoinRejected = new EventSlot<RoomJoinRejectedEvent>();
+        private readonly EventSlot<RoomDestroyedEvent> roomDestroyed = new EventSlot<RoomDestroyedEvent>();
+        private readonly EventSlot<EntityInteractedEvent> entityInteracted = new EventSlot<EntityInteractedEvent>();
 
-        internal PluginHost(SessionTable sessions, Func<Guid, string, bool> sendNotice, string pluginsDirectory = null)
+        internal PluginHost(SessionTable sessions, Func<Guid, string, bool> sendNotice, string pluginsDirectory = null,
+            Action<WorldDirectory.Room, RoomSpace.DeltaRecord> onSpaceDelta = null)
         {
             this.sessions = sessions ?? throw new ArgumentNullException(nameof(sessions));
             this.sendNotice = sendNotice ?? throw new ArgumentNullException(nameof(sendNotice));
             this.pluginsDirectory = pluginsDirectory ?? Path.Combine(AppContext.BaseDirectory, "plugins");
+            this.onSpaceDelta = onSpaceDelta;
         }
 
         internal int MaxPlayers => sessions.Capacity;
@@ -286,11 +291,29 @@ namespace SaberChat
             beforeJoinRoom.RemoveAll(entry);
             roomJoined.RemoveAll(entry);
             roomJoinRejected.RemoveAll(entry);
+            roomDestroyed.RemoveAll(entry);
+            entityInteracted.RemoveAll(entry);
 
             var owned = new List<string>();
             foreach (var pair in commands)
                 if (pair.Value.Owner == entry) owned.Add(pair.Key);
             foreach (string key in owned) commands.Remove(key);
+
+            RemovePluginEntities(entry.Info.Id);
+        }
+
+        private void RemovePluginEntities(string ownerPluginId)
+        {
+            var deltas = new List<RoomSpace.DeltaRecord>();
+            var rooms = sessions.Directory.Rooms;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                deltas.Clear();
+                var room = rooms[i];
+                room.Space.RemoveByOwner(ownerPluginId, deltas);
+                for (int j = 0; j < deltas.Count; j++)
+                    onSpaceDelta?.Invoke(room, deltas[j]);
+            }
         }
 
         internal IReadOnlyList<(PluginInfo Info, bool Enabled)> ListPlugins()
@@ -368,12 +391,56 @@ namespace SaberChat
                 "RoomJoinRejected");
         }
 
+        internal void OnRoomDestroyed(WorldDirectory.Room room) =>
+            roomDestroyed.Dispatch(new RoomDestroyedEvent(Snapshot(room)), "RoomDestroyed");
+
+        internal void OnEntityInteracted(Session session, WorldDirectory.Room room,
+            string ownerPluginId, SpaceProtocol.EntityData entity) =>
+            entityInteracted.DispatchToOwner(ownerPluginId,
+                new EntityInteractedEvent(Snapshot(session), Snapshot(room), Snapshot(room.Id, ownerPluginId, entity)),
+                "EntityInteracted");
+
         internal static SessionSnapshot Snapshot(Session session) =>
             new SessionSnapshot(session.Id, session.Slot, session.Nickname, session.Room?.Id ?? 0);
 
         internal static RoomSnapshot Snapshot(WorldDirectory.Room room) =>
             new RoomSnapshot(room.Id, room.World, WorldDirectory.WorldName(room.World),
                 room.Count, room.Id == WorldDirectory.Lobby);
+
+        internal static EntitySnapshot Snapshot(uint roomId, string ownerPluginId, SpaceProtocol.EntityData data) =>
+            new EntitySnapshot(
+                data.Id,
+                roomId,
+                ownerPluginId,
+                (EntityShape)data.Shape,
+                new EntityTransform(
+                    new Vec3(data.PosX, data.PosY, data.PosZ),
+                    new Quat(data.RotX, data.RotY, data.RotZ, data.RotW),
+                    new Vec3(data.ScaleX, data.ScaleY, data.ScaleZ)),
+                new ColorRgb(data.R, data.G, data.B),
+                data.Label,
+                data.Interactable);
+
+        private static SpaceProtocol.EntityData ToEntityData(EntitySpec spec) =>
+            new SpaceProtocol.EntityData
+            {
+                Shape = (byte)spec.Shape,
+                Interactable = spec.Interactable,
+                R = spec.Color.R,
+                G = spec.Color.G,
+                B = spec.Color.B,
+                PosX = spec.Transform.Position.X,
+                PosY = spec.Transform.Position.Y,
+                PosZ = spec.Transform.Position.Z,
+                RotX = spec.Transform.Rotation.X,
+                RotY = spec.Transform.Rotation.Y,
+                RotZ = spec.Transform.Rotation.Z,
+                RotW = spec.Transform.Rotation.W,
+                ScaleX = spec.Transform.Scale.X,
+                ScaleY = spec.Transform.Scale.Y,
+                ScaleZ = spec.Transform.Scale.Z,
+                Label = spec.Label
+            };
 
         private IReadOnlyList<SessionSnapshot> GetSessions()
         {
@@ -426,6 +493,60 @@ namespace SaberChat
                 if (peer != null && peer.Room?.Id == roomId) list.Add(Snapshot(peer));
             }
             return list;
+        }
+
+        private IReadOnlyList<EntitySnapshot> GetRoomEntities(uint roomId)
+        {
+            var room = sessions.Directory.Find(roomId);
+            if (room == null) return Array.Empty<EntitySnapshot>();
+            var entries = room.Space.CopyEntries();
+            var list = new List<EntitySnapshot>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+                list.Add(Snapshot(roomId, entries[i].OwnerPluginId, entries[i].Data));
+            return list;
+        }
+
+        private bool TryGetEntity(uint roomId, uint entityId, out EntitySnapshot snapshot)
+        {
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TryGet(entityId, out var data, out string ownerPluginId))
+            {
+                snapshot = default;
+                return false;
+            }
+            snapshot = Snapshot(roomId, ownerPluginId, data);
+            return true;
+        }
+
+        private bool SpawnEntity(PluginEntry owner, uint roomId, EntitySpec spec, out EntitySnapshot snapshot)
+        {
+            snapshot = default;
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TrySpawn(owner.Info.Id, ToEntityData(spec), out var created, out var delta))
+                return false;
+            onSpaceDelta?.Invoke(room, delta);
+            snapshot = Snapshot(roomId, owner.Info.Id, created);
+            return true;
+        }
+
+        private bool UpdateEntity(PluginEntry owner, uint roomId, uint entityId, EntitySpec spec, out EntitySnapshot snapshot)
+        {
+            snapshot = default;
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TryUpdate(owner.Info.Id, entityId, ToEntityData(spec), out var updated, out var delta))
+                return false;
+            onSpaceDelta?.Invoke(room, delta);
+            snapshot = Snapshot(roomId, owner.Info.Id, updated);
+            return true;
+        }
+
+        private bool RemoveEntity(PluginEntry owner, uint roomId, uint entityId)
+        {
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TryRemove(owner.Info.Id, entityId, out var delta))
+                return false;
+            onSpaceDelta?.Invoke(room, delta);
+            return true;
         }
 
         private bool RegisterCommand(PluginEntry owner, string name, string description, Action<CommandContext> handler)
@@ -585,6 +706,21 @@ namespace SaberChat
                 }
             }
 
+            internal void DispatchToOwner(string ownerPluginId, T evt, string eventName)
+            {
+                if (handlers.Count == 0 || string.IsNullOrWhiteSpace(ownerPluginId)) return;
+                var snapshot = handlers.ToArray();
+                for (int i = 0; i < snapshot.Length; i++)
+                {
+                    var item = snapshot[i];
+                    if (!item.Owner.Enabled ||
+                        !string.Equals(item.Owner.Info.Id, ownerPluginId, StringComparison.OrdinalIgnoreCase))
+                        continue;
+                    try { item.Handler(evt); }
+                    catch (Exception e) { LogPluginError(item.Owner.Info.Id, eventName, e); }
+                }
+            }
+
             internal void DispatchCancellable(T request, string eventName,
                 Func<T, bool> isCancelled, Action<T, string> cancel)
             {
@@ -681,6 +817,55 @@ namespace SaberChat
                 return state == Active && h != null ? h.GetRoomMembers(roomId) : Array.Empty<SessionSnapshot>();
             }
 
+            public IReadOnlyList<EntitySnapshot> GetRoomEntities(uint roomId)
+            {
+                var h = host;
+                return state == Active && h != null ? h.GetRoomEntities(roomId) : Array.Empty<EntitySnapshot>();
+            }
+
+            public bool TryGetEntity(uint roomId, uint entityId, out EntitySnapshot entity)
+            {
+                var h = host;
+                if (state != Active || h == null)
+                {
+                    entity = default;
+                    return false;
+                }
+                return h.TryGetEntity(roomId, entityId, out entity);
+            }
+
+            public bool SpawnEntity(uint roomId, EntitySpec spec, out EntitySnapshot entity)
+            {
+                var h = host;
+                var o = owner;
+                if (state != Active || h == null || o == null)
+                {
+                    entity = default;
+                    return false;
+                }
+                return h.SpawnEntity(o, roomId, spec, out entity);
+            }
+
+            public bool UpdateEntity(uint roomId, uint entityId, EntitySpec spec, out EntitySnapshot entity)
+            {
+                var h = host;
+                var o = owner;
+                if (state != Active || h == null || o == null)
+                {
+                    entity = default;
+                    return false;
+                }
+                return h.UpdateEntity(o, roomId, entityId, spec, out entity);
+            }
+
+            public bool RemoveEntity(uint roomId, uint entityId)
+            {
+                var h = host;
+                var o = owner;
+                int s = state;
+                return (s == Active || s == Disabling) && h != null && o != null && h.RemoveEntity(o, roomId, entityId);
+            }
+
             public bool SendNotice(Guid sessionId, string message)
             {
                 var h = host;
@@ -763,6 +948,18 @@ namespace SaberChat
             {
                 add { var h = host; var o = owner; if (state == Active && h != null && o != null) h.roomJoinRejected.Add(o, value); }
                 remove { var h = host; var o = owner; int s = state; if ((s == Active || s == Disabling) && h != null && o != null) h.roomJoinRejected.Remove(o, value); }
+            }
+
+            public event Action<RoomDestroyedEvent> RoomDestroyed
+            {
+                add { var h = host; var o = owner; if (state == Active && h != null && o != null) h.roomDestroyed.Add(o, value); }
+                remove { var h = host; var o = owner; int s = state; if ((s == Active || s == Disabling) && h != null && o != null) h.roomDestroyed.Remove(o, value); }
+            }
+
+            public event Action<EntityInteractedEvent> EntityInteracted
+            {
+                add { var h = host; var o = owner; if (state == Active && h != null && o != null) h.entityInteracted.Add(o, value); }
+                remove { var h = host; var o = owner; int s = state; if ((s == Active || s == Disabling) && h != null && o != null) h.entityInteracted.Remove(o, value); }
             }
         }
     }

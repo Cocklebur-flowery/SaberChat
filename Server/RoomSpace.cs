@@ -3,9 +3,6 @@ using System.Collections.Generic;
 
 namespace SaberChat
 {
-    internal delegate void EntityInteractCallback(Session session, WorldDirectory.Room room,
-        string ownerPluginId, SpaceProtocol.EntityData entity);
-
     internal sealed class RoomSpace
     {
         internal readonly struct DeltaRecord
@@ -153,6 +150,14 @@ namespace SaberChat
             var list = new List<SpaceProtocol.EntityData>(entries.Count);
             for (int i = 0; i < entries.Count; i++)
                 list.Add(entries[i].Data);
+            return list;
+        }
+
+        internal List<(string OwnerPluginId, SpaceProtocol.EntityData Data)> CopyEntries()
+        {
+            var list = new List<(string, SpaceProtocol.EntityData)>(entries.Count);
+            for (int i = 0; i < entries.Count; i++)
+                list.Add((entries[i].OwnerPluginId, entries[i].Data));
             return list;
         }
 
