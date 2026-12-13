@@ -83,6 +83,7 @@ namespace SaberChat
         {
             if (b.Length < 5 || b[0] != 83 || b[1] != 67 || b[2] != 1 || b[4] > Limit) return false;
             if (b[3] >= RoomProtocol.Request && b[3] <= RoomProtocol.Scoped) return RoomProtocol.Valid(b);
+            if (b[3] == NoticeProtocol.Ready || b[3] == NoticeProtocol.Message) return NoticeProtocol.Valid(b);
             if (b[3] == Status) return ValidStatus(b);
             if (b[3] == StatusReady || b[3] == VoiceReady) return b.Length == 5;
             if (b[3] == Voice) return b.Length > AudioHeader && b.Length <= AudioHeader + MaxAudio;

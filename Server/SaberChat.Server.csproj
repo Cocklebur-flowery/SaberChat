@@ -6,5 +6,6 @@
   <ItemGroup>
     <Compile Include="../Shared/Protocol.cs" Link="Protocol.cs" />
     <Compile Include="../Shared/RoomProtocol.cs" Link="RoomProtocol.cs" />
+    <Compile Include="../Shared/NoticeProtocol.cs" Link="NoticeProtocol.cs" />
   </ItemGroup>
 </Project>

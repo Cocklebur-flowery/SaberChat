@@ -39,6 +39,34 @@ namespace SaberChat
             catch (SocketException e) { Console.Error.WriteLine(e.SocketErrorCode); }
         }
 
+        internal static bool SendNotice(UdpClient udp, SessionTable sessions, Guid sessionId, string text, long now) =>
+            SendNotice(udp, sessions.Find(sessionId), text, now);
+
+        internal static bool SendNotice(UdpClient udp, Session session, string text, long now)
+        {
+            if (session == null || session.Room == null || session.Membership == 0) return false;
+            if (!NoticeProtocol.TryNormalize(text, out string normalized)) return false;
+            if (session.IsNoticeReady(now))
+            {
+                var packet = NoticeProtocol.Create(session.Slot, session.Membership,
+                    session.NextNoticeSequence(), normalized);
+                if (packet == null) return false;
+                Send(udp, packet, session.Endpoint);
+                return true;
+            }
+            return session.QueueNotice(normalized);
+        }
+
+        private static void FlushNotices(UdpClient udp, Session session)
+        {
+            while (session.TryDequeueNotice(out string text))
+            {
+                var packet = NoticeProtocol.Create(session.Slot, session.Membership,
+                    session.NextNoticeSequence(), text);
+                if (packet != null) Send(udp, packet, session.Endpoint);
+            }
+        }
+
         static void Run(UdpClient udp, SessionTable sessions)
         {
             void Relay(byte[] data, Session sender, WorldDirectory.Room room = null, uint previous = 0)
@@ -84,6 +112,7 @@ namespace SaberChat
                     sender.LastResult = result;
                     if (old != sender.Room)
                     {
+                        sender.ResetNoticeState();
                         Relay(Protocol.Packet(Protocol.Leave), sender, old, previous);
                         Console.WriteLine($"Moved {sender.Slot} room={sender.Room.Id} session={sender.Id}");
                     }
@@ -145,6 +174,15 @@ namespace SaberChat
                     Request(sender, data);
                     continue;
                 }
+                if (data[3] == NoticeProtocol.Ready)
+                {
+                    if (sender.UsesRooms && NoticeProtocol.Membership(data) == sender.Membership)
+                    {
+                        sender.MarkNoticeReady(Environment.TickCount64);
+                        FlushNotices(udp, sender);
+                    }
+                    continue;
+                }
                 if (data[3] == RoomProtocol.Scoped)
                 {
                     if (!sender.UsesRooms || RoomProtocol.Read(data, 5) != sender.Membership ||
@@ -172,6 +210,7 @@ namespace SaberChat
                         break;
                     case Protocol.Name:
                         sender.AcceptsNames = true;
+                        sender.Nickname = Protocol.ReadName(data);
                         Relay(data, sender);
                         break;
                     case Protocol.Pose:

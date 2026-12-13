@@ -30,7 +30,8 @@ namespace SaberChat
         internal readonly RoomBrowser Browser = new RoomBrowser();
         private byte slot;
         private uint sequence;
-        private float nextJoin, nextPose, lastWelcome;
+        private float nextJoin, nextPose, lastWelcome, nextNoticeReady;
+        private uint noticeMembership, noticeSequence;
 
         internal string Host { get; private set; } = "127.0.0.1";
         internal string Nickname { get; private set; } = "";
@@ -107,6 +108,7 @@ namespace SaberChat
         {
             playStatus.Clear();
             nextStatus = 0;
+            nextNoticeReady = 0;
             movement.Restore();
             if (notice) notice.gameObject.SetActive(false);
         }
@@ -150,6 +152,11 @@ namespace SaberChat
                 {
                     var command = Browser.Poll(now);
                     if (command != null) Send(command);
+                    if (Browser.Membership != 0 && now >= nextNoticeReady && CanShowNotice())
+                    {
+                        nextNoticeReady = now + 1f;
+                        Send(NoticeProtocol.ReadyPacket(Browser.Membership));
+                    }
                     movement.Tick(log, Menu != null && Menu.BlockMovement);
                     voice.Capture(Send, log);
                     if (now < statusUntil && now >= nextStatus)
@@ -178,6 +185,9 @@ namespace SaberChat
         }
 
         internal void Recenter() => movement.Restore();
+
+        private static bool CanShowNotice() =>
+            UnityEngine.SceneManagement.SceneManager.GetActiveScene().name == "MainMenu" && Camera.main;
 
         internal void Notify(string message)
         {
@@ -262,6 +272,11 @@ namespace SaberChat
                 }
                 return;
             }
+            if (data[3] == NoticeProtocol.Message && id == slot)
+            {
+                ReceiveNotice(data);
+                return;
+            }
             if (id == slot) return;
             if (data[3] == RoomProtocol.Scoped)
             {
@@ -308,11 +323,31 @@ namespace SaberChat
             log.Info($"M1 remote {id} removed");
         }
 
+        private void ReceiveNotice(byte[] data)
+        {
+            uint membership = NoticeProtocol.Membership(data);
+            if (Browser.Membership == 0 || membership != Browser.Membership) return;
+            uint seq = NoticeProtocol.Sequence(data);
+            if (noticeMembership == membership)
+            {
+                if (unchecked((int)(seq - noticeSequence)) <= 0) return;
+            }
+            else
+            {
+                noticeMembership = membership;
+            }
+            noticeSequence = seq;
+            string text = NoticeProtocol.ReadText(data);
+            log.Info($"Notice: {text}");
+            Notify(text);
+        }
+
         private void ClearSpace()
         {
             movement.Restore();
             voice.StopMic();
-            nextStatus = nextPose = 0;
+            nextStatus = nextPose = nextNoticeReady = 0;
+            noticeMembership = noticeSequence = 0;
             playStatus.Clear();
             for (int i = 1; i < players.Length; i++) Remove(i);
             if (notice) notice.gameObject.SetActive(false);
