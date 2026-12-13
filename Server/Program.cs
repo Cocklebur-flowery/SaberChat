@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Net;
 using System.Net.Sockets;
@@ -68,7 +69,105 @@ namespace SaberChat
             }
         }
 
-        static void Run(UdpClient udp, SessionTable sessions)
+        internal static bool SpawnEntity(UdpClient udp, SessionTable sessions, uint roomId, string ownerPluginId,
+            SpaceProtocol.EntityData spec, long now, out SpaceProtocol.EntityData created)
+        {
+            created = default;
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TrySpawn(ownerPluginId, spec, out created, out var delta))
+                return false;
+            BroadcastSpaceDelta(udp, sessions, room, delta, now);
+            return true;
+        }
+
+        internal static bool UpdateEntity(UdpClient udp, SessionTable sessions, uint roomId, string ownerPluginId,
+            uint entityId, SpaceProtocol.EntityData spec, long now, out SpaceProtocol.EntityData updated)
+        {
+            updated = default;
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TryUpdate(ownerPluginId, entityId, spec, out updated, out var delta))
+                return false;
+            BroadcastSpaceDelta(udp, sessions, room, delta, now);
+            return true;
+        }
+
+        internal static bool RemoveEntity(UdpClient udp, SessionTable sessions, uint roomId, string ownerPluginId,
+            uint entityId, long now)
+        {
+            var room = sessions.Directory.Find(roomId);
+            if (room == null || !room.Space.TryRemove(ownerPluginId, entityId, out var delta))
+                return false;
+            BroadcastSpaceDelta(udp, sessions, room, delta, now);
+            return true;
+        }
+
+        internal static int RemovePluginEntities(UdpClient udp, SessionTable sessions, string ownerPluginId, long now)
+        {
+            int total = 0;
+            var deltas = new List<RoomSpace.DeltaRecord>();
+            var rooms = sessions.Directory.Rooms;
+            for (int i = 0; i < rooms.Count; i++)
+            {
+                deltas.Clear();
+                var room = rooms[i];
+                total += room.Space.RemoveByOwner(ownerPluginId, deltas);
+                for (int j = 0; j < deltas.Count; j++)
+                    BroadcastSpaceDelta(udp, sessions, room, deltas[j], now);
+            }
+            return total;
+        }
+
+        private static void BroadcastSpaceDelta(UdpClient udp, SessionTable sessions, WorldDirectory.Room room,
+            RoomSpace.DeltaRecord delta, long now)
+        {
+            for (int i = 1; i <= sessions.Capacity; i++)
+            {
+                var recipient = sessions[i];
+                if (recipient == null || recipient.Room != room || !recipient.IsSpaceReady(now)) continue;
+                var packet = delta.BuildPacket(recipient.Slot, recipient.Membership);
+                if (packet != null) Send(udp, packet, recipient.Endpoint);
+            }
+        }
+
+        internal static void HandleSpacePacket(UdpClient udp, SessionTable sessions, Session sender,
+            byte[] data, long now, EntityInteractCallback onInteract)
+        {
+            if (data[3] == SpaceProtocol.Ready)
+            {
+                uint membership = SpaceProtocol.Membership(data);
+                if (!sender.UsesRooms || sender.Room == null || membership != sender.Membership) return;
+                uint reported = SpaceProtocol.ReadyRevision(data);
+                sender.MarkSpaceReady(reported, now);
+                var space = sender.Room.Space;
+                if (reported == space.Revision) return;
+                if (reported != 0 && space.TryGetDirectDelta(reported, out var delta))
+                {
+                    var packet = delta.BuildPacket(sender.Slot, sender.Membership);
+                    if (packet != null) Send(udp, packet, sender.Endpoint);
+                    return;
+                }
+                var snapshot = space.BuildSnapshot(sender.Slot, sender.Membership);
+                if (snapshot != null) Send(udp, snapshot, sender.Endpoint);
+                return;
+            }
+
+            if (data[3] == SpaceProtocol.Interact)
+            {
+                uint membership = SpaceProtocol.Membership(data);
+                if (!sender.IsSpaceSynced(now) || sender.Room == null || membership != sender.Membership) return;
+                uint requestId = SpaceProtocol.InteractRequestId(data);
+                if (!sender.TryAcceptInteractRequest(requestId)) return;
+                if (sender.IsInteractRateLimited(now)) return;
+                uint entityId = SpaceProtocol.InteractEntityId(data);
+                if (!sender.Room.Space.TryGet(entityId, out var entity, out string ownerPluginId)) return;
+                if (!entity.Interactable) return;
+                if (!sender.IsWithinInteractRange(entity, now)) return;
+                sender.MarkInteractAccepted(now);
+                onInteract?.Invoke(sender, sender.Room, ownerPluginId, entity);
+            }
+        }
+
+        static void Run(UdpClient udp, SessionTable sessions, EntityInteractCallback onInteract = null)
         {
             var plugins = new PluginHost(sessions,
                 (id, text) => SendNotice(udp, sessions, id, text, Environment.TickCount64));
@@ -140,6 +239,7 @@ namespace SaberChat
                     if (old != sender.Room)
                     {
                         sender.ResetNoticeState();
+                        sender.ResetSpaceState();
                         Relay(Protocol.Packet(Protocol.Leave), sender, old, previous);
                         Console.WriteLine($"Moved {sender.Slot} room={sender.Room.Id} session={sender.Id}");
                     }
@@ -280,7 +380,9 @@ namespace SaberChat
                     byte[] data;
                     try { data = udp.Receive(ref source); }
                     catch (SocketException) { continue; }
-                    if (!Protocol.Valid(data) || data[4] != 0) continue;
+                    bool isSpace = SpaceProtocol.IsSpace(data);
+                    if (data == null || data.Length < 5 || data[4] != 0 ||
+                        (isSpace ? !SpaceProtocol.Valid(data) : !Protocol.Valid(data))) continue;
 
                     if (data[3] == Protocol.Join)
                     {
@@ -297,6 +399,11 @@ namespace SaberChat
 
                     var sender = sessions.Find(source);
                     if (sender == null) continue;
+                    if (isSpace)
+                    {
+                        HandleSpacePacket(udp, sessions, sender, data, Environment.TickCount64, onInteract);
+                        continue;
+                    }
                     if (data[3] == RoomProtocol.Request)
                     {
                         Request(sender, data);
@@ -342,7 +449,9 @@ namespace SaberChat
                             Relay(data, sender);
                             break;
                         case Protocol.Pose:
-                            sender.LastActivity = Environment.TickCount64;
+                            long poseNow = Environment.TickCount64;
+                            sender.LastActivity = poseNow;
+                            sender.RecordPose(data, poseNow);
                             Relay(data, sender);
                             break;
                     }

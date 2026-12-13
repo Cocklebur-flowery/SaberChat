@@ -13,6 +13,7 @@ namespace SaberChat
         {
             internal readonly uint Id;
             internal readonly byte World;
+            internal readonly RoomSpace Space = new RoomSpace();
             internal int Count;
             internal long EmptySince;
 
@@ -82,7 +83,10 @@ namespace SaberChat
             // The first entry is the permanent lobby.
             for (int i = rooms.Count - 1; i > 0; i--)
                 if (rooms[i].Count == 0 && now - rooms[i].EmptySince >= IdleMs)
+                {
+                    rooms[i].Space.Clear();
                     rooms.RemoveAt(i);
+                }
         }
     }
 }
