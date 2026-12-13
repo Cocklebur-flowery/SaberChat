@@ -13,12 +13,15 @@ namespace SaberChat
         private RoomClient room;
         private Logger log;
         private BSMLSettings settings;
+        private SocialMenu social;
+        private RoomMenu owner;
+        private string server, nickname;
         private int menuHandle = -1;
         private float refreshAt;
         private string error;
 
-        [UIValue("server")] private string Server { get; set; }
-        [UIValue("nickname")] private string Nickname { get; set; }
+        [UIValue("server")] private string Server { get => owner.server; set => owner.server = value; }
+        [UIValue("nickname")] private string Nickname { get => owner.nickname; set => owner.nickname = value; }
         [UIComponent("status")] private TMP_Text status = null;
         [UIComponent("mic-status")] private TMP_Text micStatus = null;
         [UIComponent("players")] private TMP_Text players = null;
@@ -39,24 +42,37 @@ namespace SaberChat
 
         internal void Initialize(RoomClient client, Logger logger)
         {
+            owner = this;
+            social = new SocialMenu(this);
             room = client;
             log = logger;
             Server = client.Host;
             Nickname = client.Nickname;
         }
 
+        internal void BindPanel(RoomMenu source)
+        {
+            owner = source;
+            room = source.room;
+        }
+
+        [UIAction("close-panel")]
+        private void ClosePanel() => gameObject.SetActive(false);
+
         private void Update()
         {
+            if (owner == this) social.Tick();
             if (Time.unscaledTime < refreshAt) return;
             refreshAt = Time.unscaledTime + .25f;
             var scene = SceneManager.GetActiveScene();
             if (scene.name != "MainMenu") return;
-            if (menuHandle != scene.handle)
+            if (owner == this && menuHandle != scene.handle)
             {
                 // BSML can replace its settings container during a soft restart.
                 var current = BSMLSettings.Instance;
                 current.AddSettingsMenu("SaberChat", "SaberChat.RoomMenu.bsml", this);
                 settings = current;
+                social.Register();
                 menuHandle = scene.handle;
                 log.Info($"SaberChat settings registered for menu {menuHandle}");
             }
@@ -174,6 +190,7 @@ namespace SaberChat
 
         private void OnDestroy()
         {
+            social?.Dispose();
             settings?.RemoveSettingsMenu(this);
         }
     }
