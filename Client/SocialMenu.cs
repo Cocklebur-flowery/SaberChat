@@ -150,7 +150,7 @@ namespace SaberChat
             }
             var input = InputDevices.GetDeviceAtXRNode(side);
             bool wasOpen = gesture.Open;
-            if (!camera || !hand || !hand.gameObject.activeInHierarchy || !input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+            if ((!wasOpen && !camera) || !hand || !hand.gameObject.activeInHierarchy || !input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
                 !input.TryGetFeatureValue(CommonUsages.secondaryButton, out bool click) ||
                 !input.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis))
             {
@@ -166,8 +166,9 @@ namespace SaberChat
                     if (!wheel) wheel = ActionWheel.Create();
                     resumePanel = screen && screen.gameObject.activeSelf;
                     if (resumePanel) screen.gameObject.SetActive(false);
+                    wheel.Open(camera.transform, hand, gesture.Highlight);
                 }
-                wheel.Show(camera.transform, hand, gesture.Highlight);
+                else wheel.Follow(hand, gesture.Highlight);
                 return;
             }
             if (wasOpen) EndWheel(result == StickGesture.None);

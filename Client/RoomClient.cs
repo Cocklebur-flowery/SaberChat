@@ -173,9 +173,8 @@ namespace SaberChat
             float now = Time.realtimeSinceStartup;
             var camera = Camera.main;
             foreach (var player in players) player?.Render(camera, now, ShowModels, ShowNames);
-            if (!notice || !notice.gameObject.activeSelf) return;
-            if (!camera || now > noticeUntil) notice.gameObject.SetActive(false);
-            else notice.transform.SetPositionAndRotation(camera.transform.TransformPoint(0, .36f, 1.6f), camera.transform.rotation);
+            if (notice && notice.gameObject.activeSelf && now > noticeUntil)
+                notice.gameObject.SetActive(false);
         }
 
         internal void Recenter() => movement.Restore();
@@ -183,8 +182,18 @@ namespace SaberChat
         internal void Notify(string message)
         {
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "MainMenu") return;
+            var camera = Camera.main;
+            if (!camera)
+            {
+                if (notice) notice.gameObject.SetActive(false);
+                return;
+            }
             if (!notice) notice = RemotePlayer.Label(transform);
             ChineseText.Set(notice, message);
+            var head = camera.transform;
+            var forward = RemotePlayer.HorizontalForward(head);
+            notice.transform.SetPositionAndRotation(head.position + forward * 1.6f + Vector3.up * .36f,
+                Quaternion.LookRotation(forward, Vector3.up));
             noticeUntil = Time.realtimeSinceStartup + 2.5f;
             notice.gameObject.SetActive(true);
         }

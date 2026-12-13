@@ -62,6 +62,26 @@ namespace SaberChat
             return text;
         }
 
+        internal static Vector3 HorizontalForward(Transform head)
+        {
+            if (head)
+            {
+                var forward = head.forward;
+                forward.y = 0f;
+                if (forward.sqrMagnitude >= 1e-4f) return forward.normalized;
+                var up = head.forward.y > 0f ? -head.up : head.up;
+                up.y = 0f;
+                if (up.sqrMagnitude >= 1e-4f) return up.normalized;
+            }
+            return Vector3.forward;
+        }
+
+        internal static Vector3 HorizontalDirection(Vector3 vector, Transform fallback)
+        {
+            vector.y = 0f;
+            return vector.sqrMagnitude >= 1e-4f ? vector.normalized : HorizontalForward(fallback);
+        }
+
         internal void Rename(string name)
         {
             DisplayName = string.IsNullOrEmpty(name) ? $"Player {slot}" : $"{name} #{slot}";
@@ -125,8 +145,13 @@ namespace SaberChat
                 label.rectTransform.sizeDelta = showSong ? new Vector2(13f, 2f) : new Vector2(8f, 1f);
             }
             bool show = names && camera && visibility[0] > .5f;
+            if (show)
+            {
+                var position = parts[0].position + Vector3.up * (showSong ? .34f : .25f);
+                var forward = HorizontalDirection(position - camera.transform.position, camera.transform);
+                label.transform.SetPositionAndRotation(position, Quaternion.LookRotation(forward, Vector3.up));
+            }
             if (show != label.gameObject.activeSelf) label.gameObject.SetActive(show);
-            if (show) label.transform.SetPositionAndRotation(parts[0].position + Vector3.up * (showSong ? .34f : .25f), camera.transform.rotation);
         }
     }
 }

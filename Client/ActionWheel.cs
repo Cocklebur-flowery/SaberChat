@@ -66,6 +66,8 @@ namespace SaberChat
         private TMP_Text caption;
         private readonly TMP_Text[] labels = new TMP_Text[6];
         private int selected = -2;
+        private Vector3 offset = Vector3.up * .15f + Vector3.forward * .07f;
+        private Quaternion orientation = Quaternion.identity;
 
         internal static ActionWheel Create()
         {
@@ -106,11 +108,19 @@ namespace SaberChat
             return new Vector2(Mathf.Sin(a), Mathf.Cos(a));
         }
 
-        internal void Show(Transform head, Transform hand, int index)
+        internal void Open(Transform head, Transform hand, int index)
         {
-            transform.parent.gameObject.SetActive(true);
-            var position = hand.position + head.up * .15f + head.forward * .07f;
-            transform.parent.SetPositionAndRotation(position, Quaternion.LookRotation(position - head.position, head.up));
+            var forward = RemotePlayer.HorizontalDirection(hand.position - head.position, head);
+            offset = Vector3.up * .15f + forward * .07f;
+            orientation = Quaternion.LookRotation(forward, Vector3.up);
+            Follow(hand, index);
+        }
+
+        internal void Follow(Transform hand, int index)
+        {
+            var root = transform.parent;
+            root.SetPositionAndRotation(hand.position + offset, orientation);
+            if (!root.gameObject.activeSelf) root.gameObject.SetActive(true);
             if (selected == index) return;
             selected = index;
             for (int i = 0; i < labels.Length; i++)
