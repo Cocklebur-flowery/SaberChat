@@ -11,7 +11,8 @@ namespace SaberChat
     {
         internal const int None = -1, Toggle = -2;
         internal bool Held, Open;
-        private bool armed;
+        private bool released, centered;
+        private int choice;
         private float start;
         internal int Highlight { get; private set; }
 
@@ -23,25 +24,38 @@ namespace SaberChat
 
         internal int Tick(bool click, float time, float x, float y)
         {
-            if (!armed)
+            if (!Held)
             {
-                armed = !click;
-                return None;
-            }
-            if (click)
-            {
-                if (!Held) start = time;
+                if (!click) return None;
+                start = time;
                 Held = true;
+                Highlight = choice = None;
+            }
+            if (!Open)
+            {
+                if (!click) { Held = false; return Toggle; }
                 Open = time - start >= .38f;
-                Highlight = Open ? Sector(x, y) : None;
                 return None;
             }
-            // A last-frame flick must never activate an unseen option.
-            int result = None;
-            if (Held && !Open) result = Toggle;
-            if (Open && Highlight == Sector(x, y)) result = Highlight;
-            Held = Open = false;
-            return result;
+            if (!click) released = true;
+            if (released && click) { Held = Open = false; return None; }
+            float radius = x * x + y * y;
+            if (radius < .25f * .25f)
+            {
+                centered = true;
+                if (Highlight == None && choice == None) return None;
+                Held = Open = false;
+                return choice;
+            }
+            if (!centered || !released) return None;
+            int index = Sector(x, y);
+            if (index != None && index != Highlight)
+            {
+                choice = None;
+                Highlight = index;
+            }
+            if (radius >= .82f * .82f) choice = index;
+            return None;
         }
     }
 
@@ -50,13 +64,15 @@ namespace SaberChat
         private static readonly string[] Titles = { "Menu", "Mic", "Recenter", "Names", "Models", "Avatar" };
         private static readonly string[] Actions = { "Open menu", "Toggle mic", "Recenter", "Nameplates", "Avatars", "Avatar page" };
         private TMP_Text caption;
+        private readonly TMP_Text[] labels = new TMP_Text[6];
         private int selected = -2;
 
         internal static ActionWheel Create()
         {
             var screen = FloatingScreen.CreateFloatingScreen(new Vector2(96, 96), false,
-                Vector3.zero, Quaternion.identity, 0, false);
-            screen.transform.localScale = Vector3.one * .007f;
+                Vector3.zero, Quaternion.identity, 0, true);
+            screen.transform.localScale = Vector3.one * .0028f;
+            var background = screen.GetComponentInChildren<Image>(true);
             var obj = new GameObject("SaberChat Wheel", typeof(RectTransform), typeof(CanvasRenderer));
             obj.layer = screen.gameObject.layer;
             var rect = (RectTransform)obj.transform;
@@ -64,8 +80,13 @@ namespace SaberChat
             rect.sizeDelta = new Vector2(96, 96);
             var wheel = obj.AddComponent<ActionWheel>();
             wheel.raycastTarget = false;
+            if (background)
+            {
+                wheel.material = background.material;
+                background.enabled = false;
+            }
             for (int i = 0; i < 6; i++)
-                Label(rect, Titles[i], Direction(i * 60) * 33, 3.7f);
+                wheel.labels[i] = Label(rect, Titles[i], Direction(i * 60) * 33, 3.7f);
             wheel.caption = Label(rect, "", Vector2.zero, 3.3f);
             return wheel;
         }
@@ -85,13 +106,19 @@ namespace SaberChat
             return new Vector2(Mathf.Sin(a), Mathf.Cos(a));
         }
 
-        internal void Show(Transform head, int index)
+        internal void Show(Transform head, Transform hand, int index)
         {
             transform.parent.gameObject.SetActive(true);
-            transform.parent.SetPositionAndRotation(head.TransformPoint(0, -.075f, 1f), head.rotation);
+            var position = hand.position + head.up * .15f + head.forward * .07f;
+            transform.parent.SetPositionAndRotation(position, Quaternion.LookRotation(position - head.position, head.up));
             if (selected == index) return;
             selected = index;
-            caption.text = index < 0 ? "SABERCHAT\nCancel" : Actions[index] + "\nRelease";
+            for (int i = 0; i < labels.Length; i++)
+            {
+                labels[i].color = i == index ? Color.cyan : Color.white;
+                labels[i].text = i == index ? "> " + Titles[i] + " <" : Titles[i];
+            }
+            caption.text = index < 0 ? "SABERCHAT\nB / Y exit" : Actions[index] + "\nFlick";
             SetVerticesDirty();
         }
 

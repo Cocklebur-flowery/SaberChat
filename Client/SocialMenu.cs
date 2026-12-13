@@ -16,7 +16,30 @@ namespace SaberChat
         private readonly RoomClient client;
         private StickGesture gesture;
         private ActionWheel wheel;
-        private bool resumePanel;
+        private bool resumePanel, leftReady, rightReady;
+        private XRNode side;
+        private Transform hand;
+
+        internal static Transform Controller(XRNode node)
+        {
+            foreach (var c in Object.FindObjectsOfType<VRController>())
+                if (c.isActiveAndEnabled && c.node == node) return c.transform;
+            return null;
+        }
+
+        private static bool Press(XRNode node, ref bool ready)
+        {
+            var device = InputDevices.GetDeviceAtXRNode(node);
+            if (!device.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !device.TryGetFeatureValue(CommonUsages.secondaryButton, out bool down))
+            {
+                ready = false;
+                return false;
+            }
+            bool edge = ready && down;
+            ready = !down;
+            return edge;
+        }
         internal bool BlockMovement => gesture.Held || screen && screen.gameObject.activeSelf;
 
         internal SocialMenu(RoomMenu source, RoomClient client)
@@ -45,16 +68,25 @@ namespace SaberChat
                 screen = null;
                 if (wheel) wheel.Dispose();
                 wheel = null;
-                resumePanel = false;
+                resumePanel = leftReady = rightReady = false;
                 gesture = default;
                 return;
             }
-            var right = InputDevices.GetDeviceAtXRNode(XRNode.RightHand);
+            bool left = Press(XRNode.LeftHand, ref leftReady);
+            bool right = Press(XRNode.RightHand, ref rightReady);
+            if (!gesture.Held)
+            {
+                if (!left && !right) return;
+                gesture = default;
+                side = left ? XRNode.LeftHand : XRNode.RightHand;
+                hand = Controller(side);
+            }
+            var input = InputDevices.GetDeviceAtXRNode(side);
             var camera = Camera.main;
             bool wasOpen = gesture.Open;
-            if (!camera || !right.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
-                !right.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool click) ||
-                !right.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis))
+            if (!camera || !hand || !hand.gameObject.activeInHierarchy || !input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !input.TryGetFeatureValue(CommonUsages.secondaryButton, out bool click) ||
+                !input.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 axis))
             {
                 gesture = default;
                 if (wasOpen) EndWheel(true);
@@ -69,7 +101,7 @@ namespace SaberChat
                     resumePanel = screen && screen.gameObject.activeSelf;
                     if (resumePanel) screen.gameObject.SetActive(false);
                 }
-                wheel.Show(camera.transform, gesture.Highlight);
+                wheel.Show(camera.transform, hand, gesture.Highlight);
                 return;
             }
             if (wasOpen) EndWheel(result == StickGesture.None);
