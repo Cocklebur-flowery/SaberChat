@@ -19,6 +19,65 @@ namespace SaberChat
         private bool resumePanel, leftReady, rightReady;
         private XRNode side;
         private Transform hand;
+        private Transform grip;
+        private Vector3 gripPoint;
+        private float distance;
+        private XRNode gripSide;
+        private bool leftReleased, rightReleased;
+
+        private void Drag(Transform head)
+        {
+            var panel = (RectTransform)screen.transform;
+            if (!grip)
+            {
+                if (!BeginGrab(panel, XRNode.LeftHand, ref leftReleased) &&
+                    !BeginGrab(panel, XRNode.RightHand, ref rightReleased)) return;
+                leftReleased = rightReleased = false;
+            }
+            var input = InputDevices.GetDeviceAtXRNode(gripSide);
+            if (!grip.gameObject.activeInHierarchy ||
+                !input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !input.TryGetFeatureValue(CommonUsages.gripButton, out bool pressed) || !pressed)
+            {
+                grip = null;
+                return;
+            }
+            if (input.TryGetFeatureValue(CommonUsages.primary2DAxis, out Vector2 stick) &&
+                Mathf.Abs(stick.y) > .2f)
+                distance = Mathf.Clamp(distance + stick.y * Mathf.Min(Time.unscaledDeltaTime, .05f) * 1.5f, .35f, 3f);
+
+            var hit = grip.position + grip.forward * distance;
+            var center = hit - panel.TransformVector(gripPoint);
+            var forward = center - head.position;
+            if (forward.sqrMagnitude < .16f || Vector3.Dot(forward, head.forward) < .15f) return;
+            panel.rotation = Quaternion.LookRotation(forward, Vector3.up);
+            panel.position = hit - panel.TransformVector(gripPoint);
+        }
+
+        private bool BeginGrab(RectTransform panel, XRNode node, ref bool ready)
+        {
+            var input = InputDevices.GetDeviceAtXRNode(node);
+            if (!input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
+                !input.TryGetFeatureValue(CommonUsages.gripButton, out bool down))
+            {
+                ready = false;
+                return false;
+            }
+            bool edge = down && ready;
+            ready = !down;
+            if (!edge) return false;
+            var controller = Controller(node);
+            if (!controller) return false;
+            var ray = new Ray(controller.position, controller.forward);
+            if (!new Plane(panel.forward, panel.position).Raycast(ray, out float depth) || depth > 3f) return false;
+            var point = panel.InverseTransformPoint(ray.GetPoint(depth));
+            if (!panel.rect.Contains((Vector2)point)) return false;
+            grip = controller;
+            gripSide = node;
+            gripPoint = point;
+            distance = depth;
+            return true;
+        }
 
         internal static Transform Controller(XRNode node)
         {
@@ -62,6 +121,14 @@ namespace SaberChat
 
         internal void Tick()
         {
+            var camera = Camera.main;
+            if (InMenu && screen && screen.gameObject.activeSelf && !gesture.Held && camera)
+                Drag(camera.transform);
+            else
+            {
+                grip = null;
+                leftReleased = rightReleased = false;
+            }
             if (!InMenu)
             {
                 if (screen) Object.Destroy(screen.gameObject);
@@ -76,13 +143,12 @@ namespace SaberChat
             bool right = Press(XRNode.RightHand, ref rightReady);
             if (!gesture.Held)
             {
-                if (!left && !right) return;
+                if (grip || (!left && !right)) return;
                 gesture = default;
                 side = left ? XRNode.LeftHand : XRNode.RightHand;
                 hand = Controller(side);
             }
             var input = InputDevices.GetDeviceAtXRNode(side);
-            var camera = Camera.main;
             bool wasOpen = gesture.Open;
             if (!camera || !hand || !hand.gameObject.activeInHierarchy || !input.TryGetFeatureValue(CommonUsages.isTracked, out bool tracked) || !tracked ||
                 !input.TryGetFeatureValue(CommonUsages.secondaryButton, out bool click) ||

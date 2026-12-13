@@ -22,6 +22,7 @@
           <button text="Browse worlds" on-click="rooms-tab" pref-width="42" />
           <button text="Connection" on-click="server-tab" pref-width="42" />
         </horizontal>
+        <text text="Grip to drag  /  Stick to adjust distance" font-size="3.2" align="Center" />
         <text text="B / Y: tap for menu, hold for wheel" font-size="3.2" align="Center" />
       </vertical>
       <vertical id="connection-panel" spacing="2" pref-width="90">
