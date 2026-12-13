@@ -98,7 +98,7 @@ namespace SaberChat
             if (showSong) ChineseText.Set(label, DisplayName + song);
         }
 
-        internal void Apply(byte[] data, float now, float offset)
+        internal void Apply(byte[] data, float now, Vector3 offset)
         {
             uint current = BitConverter.ToUInt32(data, 6);
             if (received && unchecked((int)(current - sequence)) <= 0) return;
@@ -110,7 +110,7 @@ namespace SaberChat
                 if ((data[5] & (1 << i)) == 0) continue;
                 int k = 10 + i * 28;
                 float F(int index) => BitConverter.ToSingle(data, k + 4 * index);
-                positions[i] = new Vector3(F(0) + offset, F(1), F(2));
+                positions[i] = new Vector3(F(0), F(1), F(2)) + offset;
                 rotations[i] = new Quaternion(F(3), F(4), F(5), F(6));
                 lastTracked[i] = now;
             }

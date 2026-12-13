@@ -100,6 +100,7 @@ namespace SaberChat
             return edge;
         }
         internal bool BlockMovement => gesture.Held || screen && screen.gameObject.activeSelf;
+        internal bool BlockInteraction { get; private set; }
 
         internal SocialMenu(RoomMenu source, RoomClient client)
         {
@@ -120,6 +121,19 @@ namespace SaberChat
             !SceneManager.GetSceneByName("GameCore").isLoaded;
 
         internal void Tick()
+        {
+            bool wasBlocked = BlockMovement || grip;
+            try
+            {
+                TickInternal();
+            }
+            finally
+            {
+                BlockInteraction = wasBlocked || BlockMovement || grip;
+            }
+        }
+
+        private void TickInternal()
         {
             var camera = Camera.main;
             if (InMenu && screen && screen.gameObject.activeSelf && !gesture.Held && camera)

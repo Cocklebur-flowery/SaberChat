@@ -28,6 +28,8 @@ namespace SaberChat
         internal string MicStatus => voice.Status;
         internal void ToggleMic() => voice.Toggle(log);
         internal readonly RoomBrowser Browser = new RoomBrowser();
+        private RoomSpaceClient space;
+        private Action<byte[]> send;
         private byte slot;
         private uint sequence;
         private float nextJoin, nextPose, lastWelcome, nextNoticeReady;
@@ -53,6 +55,8 @@ namespace SaberChat
         internal void Initialize(Logger logger)
         {
             log = logger;
+            send = Send;
+            space = new RoomSpaceClient(transform);
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged += SceneChanged;
             const string prefix = "--saberchat-name=";
             const string endpoint = "--saberchat=";
@@ -110,6 +114,7 @@ namespace SaberChat
             nextStatus = 0;
             nextNoticeReady = 0;
             movement.Restore();
+            space?.OnSceneChanged();
             if (notice) notice.gameObject.SetActive(false);
         }
 
@@ -117,6 +122,7 @@ namespace SaberChat
         {
             voice.StopMic();
             movement.Restore();
+            space?.SetHidden();
         }
 
         private void Update()
@@ -158,12 +164,17 @@ namespace SaberChat
                         Send(NoticeProtocol.ReadyPacket(Browser.Membership));
                     }
                     movement.Tick(log, Menu != null && Menu.BlockMovement);
-                    voice.Capture(Send, log);
+                    space?.Tick(now, slot, Browser.Membership, Menu != null && Menu.BlockInteraction, send);
+                    voice.Capture(send, log);
                     if (now < statusUntil && now >= nextStatus)
                     {
                         nextStatus = now + .5f;
                         Send(playStatus.Snapshot());
                     }
+                }
+                else
+                {
+                    space?.SetHidden();
                 }
                 if (slot != 0 && now >= nextPose)
                 {
@@ -180,6 +191,7 @@ namespace SaberChat
             float now = Time.realtimeSinceStartup;
             var camera = Camera.main;
             foreach (var player in players) player?.Render(camera, now, ShowModels, ShowNames);
+            space?.Render(camera);
             if (notice && notice.gameObject.activeSelf && now > noticeUntil)
                 notice.gameObject.SetActive(false);
         }
@@ -234,6 +246,12 @@ namespace SaberChat
 
         private void Receive(byte[] data, float now)
         {
+            if (SpaceProtocol.IsSpace(data))
+            {
+                if (slot != 0 && SpaceProtocol.Valid(data) && data[4] == slot)
+                    space?.Receive(data, now, slot, Browser.Membership, send);
+                return;
+            }
             if (!Protocol.Valid(data) || data[4] == 0) return;
             byte id = data[4];
             if (data[3] == Protocol.Welcome)
@@ -309,7 +327,7 @@ namespace SaberChat
                 Notify(players[id].DisplayName + " joined");
                 log.Info($"M1 remote {id} connected");
             }
-            players[id].Apply(data, now, (id - slot) * 2f);
+            players[id].Apply(data, now, space.PlayerOffset(id, slot));
         }
 
         private void Remove(int id)
@@ -349,6 +367,7 @@ namespace SaberChat
             nextStatus = nextPose = nextNoticeReady = 0;
             noticeMembership = noticeSequence = 0;
             playStatus.Clear();
+            space?.Clear();
             for (int i = 1; i < players.Length; i++) Remove(i);
             if (notice) notice.gameObject.SetActive(false);
         }
@@ -366,6 +385,7 @@ namespace SaberChat
         {
             UnityEngine.SceneManagement.SceneManager.activeSceneChanged -= SceneChanged;
             Disconnect();
+            space?.Dispose();
         }
 
         internal void Disconnect()
