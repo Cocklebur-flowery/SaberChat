@@ -31,6 +31,8 @@ namespace SaberChat
             root.AddComponent<RoomMenu>().Initialize(room, log);
             keyboards = new HarmonyLib.Harmony("SaberChat.Keyboard");
             NativeKeyboard.Install(keyboards);
+            try { BsmlKeyboard.Install(keyboards); }
+            catch (System.Exception ex) { log.Warn("BSML keyboard unavailable: " + ex.Message); }
         }
 
         [OnExit]
