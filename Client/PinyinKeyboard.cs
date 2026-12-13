@@ -115,7 +115,7 @@ namespace SaberChat
             }
         }
 
-        private static Dictionary<string, string[]> LoadTable()
+        internal static Dictionary<string, string[]> LoadTable()
         {
             if (table != null) return table;
             var loaded = new Dictionary<string, string[]>();

@@ -12,6 +12,10 @@ namespace SaberChat
     {
         private static readonly MethodInfo openKeyboard =
             AccessTools.Method(typeof(UIKeyboardManager), "OpenKeyboardFor", new[] { typeof(InputFieldView) });
+        private static readonly MethodInfo keyPressed =
+            AccessTools.Method(typeof(InputFieldView), "KeyboardKeyPressed", new[] { typeof(char) });
+        private static readonly MethodInfo deletePressed =
+            AccessTools.Method(typeof(InputFieldView), "KeyboardDeletePressed", Type.EmptyTypes);
         private static readonly FieldInfo selectedInput = AccessTools.Field(typeof(UIKeyboardManager), "_selectedInput");
         private static readonly FieldInfo keyboardRoot = AccessTools.Field(typeof(UIKeyboardManager), "_keyboardContainerTransform");
         private static readonly FieldInfo lengthLimit = AccessTools.Field(typeof(InputFieldView), "_textLengthLimit");
@@ -19,45 +23,125 @@ namespace SaberChat
         private static readonly FieldInfo textView = AccessTools.Field(typeof(InputFieldView), "_textView");
         private static readonly ConditionalWeakTable<TMP_Text, Tuple<TMP_FontAsset, Material>> savedFonts =
             new ConditionalWeakTable<TMP_Text, Tuple<TMP_FontAsset, Material>>();
+        private static UIKeyboardManager activeManager;
+        private static RectTransform activeRoot;
+        private static InputFieldView activeInput;
+        private static KeyboardOverlay activeOverlay;
         private static bool anyFontBound;
 
         internal static void Install(Harmony harmony)
         {
             if (harmony == null) return;
-            if (openKeyboard == null || selectedInput == null || keyboardRoot == null ||
-                lengthLimit == null || useUppercase == null || textView == null)
+            if (openKeyboard == null || keyPressed == null || deletePressed == null ||
+                selectedInput == null || keyboardRoot == null || lengthLimit == null ||
+                useUppercase == null || textView == null)
             {
                 Debug.LogWarning("[SaberChat] NativeKeyboard disabled: target members not found.");
                 return;
             }
             try
             {
-                var patches = Harmony.GetPatchInfo(openKeyboard)?.Postfixes;
-                if (patches != null)
-                    foreach (var p in patches)
-                        if (p.owner == harmony.Id) return;
-                harmony.Patch(openKeyboard, postfix: new HarmonyMethod(AccessTools.Method(typeof(NativeKeyboard), nameof(OnOpen))));
+                if (!HasPatch(openKeyboard, harmony.Id, false))
+                    harmony.Patch(openKeyboard, postfix: new HarmonyMethod(AccessTools.Method(typeof(NativeKeyboard), nameof(OnOpen))));
+                if (!HasPatch(keyPressed, harmony.Id, true))
+                    harmony.Patch(keyPressed, prefix: new HarmonyMethod(AccessTools.Method(typeof(NativeKeyboard), nameof(OnKeyPressed))));
+                if (!HasPatch(deletePressed, harmony.Id, true))
+                    harmony.Patch(deletePressed, prefix: new HarmonyMethod(AccessTools.Method(typeof(NativeKeyboard), nameof(OnDeletePressed))));
             }
             catch (Exception ex) { Debug.LogWarning("[SaberChat] NativeKeyboard install failed: " + ex.Message); }
         }
 
+        private static bool HasPatch(MethodInfo target, string owner, bool prefix)
+        {
+            var info = Harmony.GetPatchInfo(target);
+            var list = info == null ? null : (prefix ? info.Prefixes : info.Postfixes);
+            if (list == null) return false;
+            foreach (var p in list)
+                if (p.owner == owner) return true;
+            return false;
+        }
+
         private static void OnOpen(UIKeyboardManager __instance, InputFieldView __0)
         {
-            if (!__instance || !__0 || (!KeyboardSettings.Enabled && !anyFontBound)) return;
+            if (!__instance || !__0) { ClearActive(); return; }
             try
             {
                 if (!KeyboardSettings.Enabled)
                 {
-                    if (!HasChinese(__0.text)) RestoreFont(TextOf(__0));
+                    ClearActive();
+                    if (anyFontBound && !HasChinese(__0.text)) RestoreFont(TextOf(__0));
+                    var existingRoot = keyboardRoot.GetValue(__instance) as RectTransform;
+                    var existing = existingRoot ? existingRoot.GetComponent<KeyboardOverlay>() : null;
+                    if (existing) existing.Hide();
                     return;
                 }
                 var root = keyboardRoot.GetValue(__instance) as RectTransform;
-                if (!Valid(__instance, root, __0)) return;
+                if (!Valid(__instance, root, __0)) { ClearActive(); return; }
                 SyncFont(TextOf(__0), __0.text);
-                KeyboardOverlay.Attach(root, () => Valid(__instance, root, __0) ? (__0.text ?? "") : "",
-                    Limit(__0), value => Apply(__instance, root, __0, value), () => Valid(__instance, root, __0));
+                var overlay = KeyboardOverlay.Attach(
+                    root,
+                    () => Valid(__instance, root, __0) ? (__0.text ?? "") : "",
+                    Limit(__0),
+                    value => Apply(__instance, root, __0, value),
+                    () => Valid(__instance, root, __0));
+                if (overlay) overlay.Configure(__0.transform as RectTransform, false, null);
+                activeManager = __instance;
+                activeRoot = root;
+                activeInput = __0;
+                activeOverlay = overlay;
             }
-            catch (Exception ex) { Debug.LogWarning("[SaberChat] NativeKeyboard attach failed: " + ex.Message); }
+            catch (Exception ex)
+            {
+                ClearActive();
+                Debug.LogWarning("[SaberChat] NativeKeyboard attach failed: " + ex.Message);
+            }
+        }
+
+        private static bool OnKeyPressed(InputFieldView __instance, char __0)
+        {
+            try
+            {
+                var overlay = ActiveOverlayFor(__instance);
+                return overlay == null || !overlay.HandleChar(__0);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SaberChat] NativeKeyboard key failed: " + ex.Message);
+                return true;
+            }
+        }
+
+        private static bool OnDeletePressed(InputFieldView __instance)
+        {
+            try
+            {
+                var overlay = ActiveOverlayFor(__instance);
+                return overlay == null || !overlay.HandleBackspace();
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning("[SaberChat] NativeKeyboard delete failed: " + ex.Message);
+                return true;
+            }
+        }
+
+        private static KeyboardOverlay ActiveOverlayFor(InputFieldView input)
+        {
+            if (!KeyboardSettings.Enabled || !input || !ReferenceEquals(input, activeInput)) return null;
+            if (!activeOverlay || !Valid(activeManager, activeRoot, activeInput))
+            {
+                ClearActive();
+                return null;
+            }
+            return activeOverlay.IsChineseActive ? activeOverlay : null;
+        }
+
+        private static void ClearActive()
+        {
+            activeManager = null;
+            activeRoot = null;
+            activeInput = null;
+            activeOverlay = null;
         }
 
         private static void Apply(UIKeyboardManager manager, RectTransform root, InputFieldView input, string value)
