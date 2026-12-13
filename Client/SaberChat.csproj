@@ -12,6 +12,9 @@
     <Reference Include="$(Managed)\HMLib.dll;$(Managed)\UnityEngine.UIModule.dll" />
     <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll" />
     <Reference Include="$(BeatSaberDir)\Plugins\BSML.dll" />
+    <EmbeddedResource Include="SocialMenu.bsml">
+      <LogicalName>SaberChat.SocialMenu.bsml</LogicalName>
+    </EmbeddedResource>
     <EmbeddedResource Include="RoomMenu.bsml">
       <LogicalName>SaberChat.RoomMenu.bsml</LogicalName>
     </EmbeddedResource>

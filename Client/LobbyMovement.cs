@@ -49,7 +49,7 @@ namespace SaberChat
             return false;
         }
 
-        internal void Tick(Logger log)
+        internal void Tick(Logger log, bool blocked)
         {
             if (SceneManager.GetActiveScene().name != "MainMenu" ||
                 SceneManager.GetSceneByName("GameCore").isLoaded)
@@ -62,6 +62,7 @@ namespace SaberChat
             l.TryGetFeatureValue(CommonUsages.primary2DAxisClick, out bool click);
             bool toggle = click && !clickHeld;
             clickHeld = click;
+            if (blocked) return;
             if (toggle && !active)
             {
                 if (!Bind())

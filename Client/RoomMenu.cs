@@ -20,8 +20,8 @@ namespace SaberChat
         private float refreshAt;
         private string error;
 
-        [UIValue("server")] private string Server { get => owner.server; set => owner.server = value; }
-        [UIValue("nickname")] private string Nickname { get => owner.nickname; set => owner.nickname = value; }
+        [UIValue("server")] private string Server { get => owner.server; set { owner.server = value; owner.version++; } }
+        [UIValue("nickname")] private string Nickname { get => owner.nickname; set { owner.nickname = value; owner.version++; } }
         [UIComponent("status")] private TMP_Text status = null;
         [UIComponent("mic-status")] private TMP_Text micStatus = null;
         [UIComponent("players")] private TMP_Text players = null;
@@ -37,13 +37,23 @@ namespace SaberChat
         [UIComponent("create")] private Button create = null;
         [UIComponent("lobby")] private Button lobby = null;
         private readonly uint[] displayed = new uint[3];
-        private bool browsing;
+        private enum Tab { Server, Rooms, Home, Players, Avatar, Voice }
+        private Tab tab;
+        private int version, synced = -1;
+        [UIObject("home-panel")] private GameObject homePanel = null;
+        [UIObject("players-panel")] private GameObject playersPanel = null;
+        [UIObject("voice-panel")] private GameObject voicePanel = null;
+        [UIObject("avatar-panel")] private GameObject avatarPanel = null;
+        [UIComponent("here")] private TMP_Text here = null;
+        [UIComponent("summary")] private TMP_Text summary = null;
+        [UIComponent("names")] private Button names = null;
+        [UIComponent("models")] private Button models = null;
         private RoomBrowser Browser => room.Browser;
 
         internal void Initialize(RoomClient client, Logger logger)
         {
             owner = this;
-            social = new SocialMenu(this);
+            client.Menu = social = new SocialMenu(this);
             room = client;
             log = logger;
             Server = client.Host;
@@ -52,6 +62,7 @@ namespace SaberChat
 
         internal void BindPanel(RoomMenu source)
         {
+            tab = Tab.Home;
             owner = source;
             room = source.room;
         }
@@ -61,7 +72,6 @@ namespace SaberChat
 
         private void Update()
         {
-            if (owner == this) social.Tick();
             if (Time.unscaledTime < refreshAt) return;
             refreshAt = Time.unscaledTime + .25f;
             var scene = SceneManager.GetActiveScene();
@@ -82,26 +92,72 @@ namespace SaberChat
         private void Refresh()
         {
             if (!status || !connectionPanel || !roomsPanel) return;
-            if (connectionPanel.activeSelf == browsing) connectionPanel.SetActive(!browsing);
+            if (synced != owner.version)
+            {
+                foreach (var field in connectionPanel.GetComponentsInChildren<BeatSaberMarkupLanguage.Components.Settings.StringSetting>(true))
+                    field.ReceiveValue();
+                synced = owner.version;
+            }
+            bool browsing = tab == Tab.Rooms;
+            if (connectionPanel.activeSelf != (tab == Tab.Server)) connectionPanel.SetActive(tab == Tab.Server);
+            if (homePanel)
+            {
+                homePanel.SetActive(tab == Tab.Home);
+                playersPanel.SetActive(tab == Tab.Players);
+                avatarPanel.SetActive(tab == Tab.Avatar);
+                voicePanel.SetActive(tab == Tab.Voice);
+                if (tab == Tab.Home)
+                {
+                    here.text = Browser.Membership == 0 ? "Welcome to SaberChat" : Browser.Location();
+                    summary.text = (room.Nickname.Length == 0 ? "Player" : room.Nickname) + "   /   " + room.MicStatus;
+                }
+                if (tab == Tab.Avatar)
+                {
+                    models.GetComponentInChildren<TMP_Text>(true).text = "Remote avatars: " + (room.ShowModels ? "On" : "Off");
+                    names.GetComponentInChildren<TMP_Text>(true).text = "Nameplates: " + (room.ShowNames ? "On" : "Off");
+                }
+            }
             if (roomsPanel.activeSelf != browsing) roomsPanel.SetActive(browsing);
-            status.text = error ?? room.Status;
+            status.text = tab == Tab.Server && error != null ? error : room.Status;
             if (browsing)
             {
                 RefreshRooms();
                 return;
             }
             if (micStatus) micStatus.text = room.MicStatus;
-            if (players) players.text = room.Roster();
+            if (players && (tab == Tab.Players || !homePanel))
+            {
+                string roster = room.Roster();
+                players.text = homePanel && roster.Length == 0 ? "Join a server to see players" : roster;
+            }
         }
 
         [UIAction("post-parse")]
-        private void Parsed() => Refresh();
+        private void Parsed() { synced = -1; Refresh(); }
 
         [UIAction("server-tab")]
-        private void ServerTab() { browsing = false; Refresh(); }
+        private void ServerTab() { tab = Tab.Server; Refresh(); }
 
         [UIAction("rooms-tab")]
-        private void RoomsTab() { browsing = true; error = null; Refresh(); }
+        private void RoomsTab() { tab = Tab.Rooms; error = null; Refresh(); }
+
+        [UIAction("home-tab")]
+        private void HomeTab() { tab = Tab.Home; Refresh(); }
+
+        [UIAction("players-tab")]
+        private void PlayersTab() { tab = Tab.Players; Refresh(); }
+
+        [UIAction("voice-tab")]
+        private void VoiceTab() { tab = Tab.Voice; Refresh(); }
+
+        [UIAction("avatar-tab")]
+        internal void AvatarTab() { tab = Tab.Avatar; Refresh(); }
+
+        [UIAction("models")]
+        private void Models() { room.ShowModels = !room.ShowModels; Refresh(); }
+
+        [UIAction("names")]
+        private void Names() { room.ShowNames = !room.ShowNames; Refresh(); }
 
         [UIAction("world-prev")]
         private void PreviousWorld() { Browser.SelectWorld(-1); Refresh(); }

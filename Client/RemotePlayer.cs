@@ -96,7 +96,7 @@ namespace SaberChat
             }
         }
 
-        internal void Render(Camera camera, float now)
+        internal void Render(Camera camera, float now, bool models, bool names)
         {
             float blend = 1f - Mathf.Exp(-24f * Time.unscaledDeltaTime);
             for (int i = 0; i < parts.Length; i++)
@@ -105,7 +105,7 @@ namespace SaberChat
                 // Hold through short tracking gaps, then shrink until hidden.
                 float target = now - lastTracked[i] <= .15f ? 1f : 0f;
                 visibility[i] = Mathf.MoveTowards(visibility[i], target, Time.unscaledDeltaTime * 7f);
-                if (visibility[i] == 0)
+                if (!models || visibility[i] == 0)
                 {
                     if (part.gameObject.activeSelf) part.gameObject.SetActive(false);
                     continue;
@@ -124,7 +124,7 @@ namespace SaberChat
                 label.text = DisplayName + (showSong ? song : "");
                 label.rectTransform.sizeDelta = showSong ? new Vector2(13f, 2f) : new Vector2(8f, 1f);
             }
-            bool show = camera && visibility[0] > .5f;
+            bool show = names && camera && visibility[0] > .5f;
             if (show != label.gameObject.activeSelf) label.gameObject.SetActive(show);
             if (show) label.transform.SetPositionAndRotation(parts[0].position + Vector3.up * (showSong ? .34f : .25f), camera.transform.rotation);
         }

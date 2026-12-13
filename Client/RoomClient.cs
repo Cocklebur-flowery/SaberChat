@@ -16,6 +16,8 @@ namespace SaberChat
         private byte[] namePacket;
         private TextMeshPro notice;
         private float noticeUntil;
+        internal SocialMenu Menu;
+        internal bool ShowNames = true, ShowModels = true;
         private UdpClient udp;
         private Logger log;
         private readonly LobbyMovement movement = new LobbyMovement();
@@ -115,6 +117,7 @@ namespace SaberChat
 
         private void Update()
         {
+            Menu?.Tick();
             if (udp == null) return;
             float now = Time.realtimeSinceStartup;
             if (slot != 0 && now - lastWelcome > Protocol.TimeoutMs / 1000f)
@@ -145,7 +148,7 @@ namespace SaberChat
                 {
                     var command = Browser.Poll(now);
                     if (command != null) Send(command);
-                    movement.Tick(log);
+                    movement.Tick(log, Menu != null && Menu.BlockMovement);
                     voice.Capture(Send, log);
                     if (now < statusUntil && now >= nextStatus)
                     {
@@ -167,7 +170,7 @@ namespace SaberChat
             if (slot == 0) return;
             float now = Time.realtimeSinceStartup;
             var camera = Camera.main;
-            foreach (var player in players) player?.Render(camera, now);
+            foreach (var player in players) player?.Render(camera, now, ShowModels, ShowNames);
             if (!notice || !notice.gameObject.activeSelf) return;
             if (!camera || now > noticeUntil) notice.gameObject.SetActive(false);
             else notice.transform.SetPositionAndRotation(camera.transform.TransformPoint(0, .36f, 1.6f), camera.transform.rotation);
