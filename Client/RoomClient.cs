@@ -182,7 +182,7 @@ namespace SaberChat
         {
             if (UnityEngine.SceneManagement.SceneManager.GetActiveScene().name != "MainMenu") return;
             if (!notice) notice = RemotePlayer.Label(transform);
-            notice.text = message;
+            ChineseText.Set(notice, message);
             noticeUntil = Time.realtimeSinceStartup + 2.5f;
             notice.gameObject.SetActive(true);
         }

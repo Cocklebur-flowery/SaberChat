@@ -95,7 +95,11 @@ namespace SaberChat
             if (synced != owner.version)
             {
                 foreach (var field in connectionPanel.GetComponentsInChildren<BeatSaberMarkupLanguage.Components.Settings.StringSetting>(true))
+                {
                     field.ReceiveValue();
+                    if (field.TextMesh && field.Text == Nickname)
+                        ChineseText.Set(field.TextMesh, Nickname);
+                }
                 synced = owner.version;
             }
             bool browsing = tab == Tab.Rooms;
@@ -109,7 +113,7 @@ namespace SaberChat
                 if (tab == Tab.Home)
                 {
                     here.text = Browser.Membership == 0 ? "Welcome to SaberChat" : Browser.Location();
-                    summary.text = (room.Nickname.Length == 0 ? "Player" : room.Nickname) + "   /   " + room.MicStatus;
+                    ChineseText.Set(summary, (room.Nickname.Length == 0 ? "Player" : room.Nickname) + "   /   " + room.MicStatus);
                 }
                 if (tab == Tab.Avatar)
                 {
@@ -128,7 +132,7 @@ namespace SaberChat
             if (players && (tab == Tab.Players || !homePanel))
             {
                 string roster = room.Roster();
-                players.text = homePanel && roster.Length == 0 ? "Join a server to see players" : roster;
+                ChineseText.Set(players, homePanel && roster.Length == 0 ? "Join a server to see players" : roster);
             }
         }
 

@@ -65,7 +65,7 @@ namespace SaberChat
         internal void Rename(string name)
         {
             DisplayName = string.IsNullOrEmpty(name) ? $"Player {slot}" : $"{name} #{slot}";
-            label.text = DisplayName + (showSong ? song : "");
+            ChineseText.Set(label, DisplayName + (showSong ? song : ""));
         }
 
         internal void SetStatus(byte[] data, float now)
@@ -75,7 +75,7 @@ namespace SaberChat
             statusSequence = current;
             statusExpires = now + 3f;
             song = PlayStatus.Format(data);
-            if (showSong) label.text = DisplayName + song;
+            if (showSong) ChineseText.Set(label, DisplayName + song);
         }
 
         internal void Apply(byte[] data, float now, float offset)
@@ -121,7 +121,7 @@ namespace SaberChat
             if (showSong != inLobby)
             {
                 showSong = inLobby;
-                label.text = DisplayName + (showSong ? song : "");
+                ChineseText.Set(label, DisplayName + (showSong ? song : ""));
                 label.rectTransform.sizeDelta = showSong ? new Vector2(13f, 2f) : new Vector2(8f, 1f);
             }
             bool show = names && camera && visibility[0] > .5f;

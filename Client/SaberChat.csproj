@@ -4,10 +4,10 @@
     <Managed>$(BeatSaberDir)\Beat Saber_Data\Managed</Managed>
   </PropertyGroup>
   <ItemGroup>
-    <Compile Include="Plugin.cs;TrackingProbe.cs;RoomClient.cs;LobbyMovement.cs;RemotePlayer.cs;RoomMenu.cs;SocialMenu.cs;ActionWheel.cs;RoomVoice.cs;PlayStatus.cs;RoomBrowser.cs;..\Shared\Protocol.cs;..\Shared\RoomProtocol.cs" />
+    <Compile Include="Plugin.cs;TrackingProbe.cs;RoomClient.cs;LobbyMovement.cs;RemotePlayer.cs;RoomMenu.cs;SocialMenu.cs;ActionWheel.cs;ChineseText.cs;RoomVoice.cs;PlayStatus.cs;RoomBrowser.cs;..\Shared\Protocol.cs;..\Shared\RoomProtocol.cs" />
     <Reference Include="$(Managed)\Main.dll;$(Managed)\DataModels.dll;$(Managed)\BeatmapCore.dll;$(Managed)\Zenject.dll;$(Managed)\BGLib.AppFlow.dll" />
     <Reference Include="$(Managed)\Library.UnityOpus.dll;$(Managed)\UnityEngine.AudioModule.dll" />
-    <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll" />
+    <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\UnityEngine.TextCoreFontEngineModule.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll" />
     <Reference Include="$(Managed)\BeatSaber.ViewSystem.dll;$(Managed)\HMUI.dll;$(Managed)\System.Xml.Linq.dll" />
     <Reference Include="$(Managed)\HMLib.dll;$(Managed)\UnityEngine.UIModule.dll" />
     <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll" />
