@@ -37,7 +37,11 @@ namespace SaberChat
         [UIComponent("create")] private Button create = null;
         [UIComponent("lobby")] private Button lobby = null;
         private readonly uint[] displayed = new uint[3];
-        private enum Tab { Server, Rooms, Home, Players, Avatar, Voice }
+        private enum Tab { Server, Rooms, Home, Players, Avatar, Voice, Keyboard }
+        [UIObject("keyboard-panel")] private GameObject keyboardPanel = null;
+        [UIComponent("draft")] private TMP_Text draft = null;
+        [UIComponent("composition")] private TMP_Text composition = null;
+        private PinyinKeyboard keyboard;
         private Tab tab;
         private int version, synced = -1;
         [UIObject("home-panel")] private GameObject homePanel = null;
@@ -106,6 +110,7 @@ namespace SaberChat
             if (connectionPanel.activeSelf != (tab == Tab.Server)) connectionPanel.SetActive(tab == Tab.Server);
             if (homePanel)
             {
+                keyboardPanel.SetActive(tab == Tab.Keyboard);
                 homePanel.SetActive(tab == Tab.Home);
                 playersPanel.SetActive(tab == Tab.Players);
                 avatarPanel.SetActive(tab == Tab.Avatar);
@@ -144,6 +149,21 @@ namespace SaberChat
 
         [UIAction("rooms-tab")]
         private void RoomsTab() { tab = Tab.Rooms; error = null; Refresh(); }
+
+        [UIAction("pinyin")]
+        private void EditNickname()
+        {
+            tab = Tab.Keyboard;
+            Refresh();
+            if (keyboard == null)
+                keyboard = new PinyinKeyboard(keyboardPanel, draft, composition, value =>
+                {
+                    if (value != null) Nickname = value;
+                    error = null;
+                    ServerTab();
+                });
+            keyboard.Open(Nickname);
+        }
 
         [UIAction("home-tab")]
         private void HomeTab() { tab = Tab.Home; Refresh(); }
