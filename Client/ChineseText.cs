@@ -15,14 +15,21 @@ namespace SaberChat
             if (!tried)
             {
                 tried = true;
-                foreach (var name in new[] { "Microsoft YaHei", "SimHei", "SimSun" })
+                string fonts = System.Environment.GetFolderPath(System.Environment.SpecialFolder.Fonts);
+                if (string.IsNullOrEmpty(fonts)) fonts = System.IO.Path.Combine(System.Environment.GetEnvironmentVariable("WINDIR"), "Fonts");
+                foreach (var name in new[] { "msyh.ttc", "simhei.ttf", "simsun.ttc" })
                 {
                     try
                     {
-                        var source = Font.CreateDynamicFontFromOSFont(name, 48);
-                        if (!source || !source.HasCharacter('中')) continue;
+                        string path = System.IO.Path.Combine(fonts, name);
+                        if (!System.IO.File.Exists(path)) continue;
+                        var source = new Font(path);
+                        if (!source) continue;
                         var candidate = TMP_FontAsset.CreateFontAsset(source);
-                        if (candidate && candidate.TryAddCharacters("中文玩家昵称ABC123"))
+                        if (!candidate) continue;
+                        candidate.TryAddCharacters("中文玩家昵称ABC123", out string missing);
+                        Debug.Log("[SaberChat] Font probe " + name + " missing: " + missing);
+                        if (candidate.HasCharacter('中'))
                         {
                             font = candidate;
                             Debug.Log("[SaberChat] Chinese font: " + name);
@@ -31,7 +38,7 @@ namespace SaberChat
                     }
                     catch (System.Exception ex) { Debug.LogWarning("[SaberChat] " + ex.Message); }
                 }
-                if (!font) Debug.LogWarning("[SaberChat] No compatible Chinese font available.");
+                if (!font) Debug.LogWarning("[SaberChat] No compatible Chinese font available in " + fonts);
             }
             if (font) text.font = font;
         }
