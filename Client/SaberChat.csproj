@@ -10,7 +10,7 @@
     <Reference Include="$(Managed)\Unity.TextMeshPro.dll;$(Managed)\UnityEngine.TextCoreFontEngineModule.dll;$(Managed)\UnityEngine.TextRenderingModule.dll;$(Managed)\UnityEngine.UI.dll" />
     <Reference Include="$(Managed)\BeatSaber.ViewSystem.dll;$(Managed)\HMUI.dll;$(Managed)\System.Xml.Linq.dll" />
     <Reference Include="$(Managed)\HMLib.dll;$(Managed)\UnityEngine.UIModule.dll" />
-    <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll" />
+    <Reference Include="$(Managed)\UnityEngine.PhysicsModule.dll;$(Managed)\UnityEngine.SubsystemsModule.dll" />
     <Reference Include="$(BeatSaberDir)\Plugins\BSML.dll" />
     <EmbeddedResource Include="Pinyin.txt">
       <LogicalName>SaberChat.Pinyin.txt</LogicalName>
