@@ -18,33 +18,79 @@ namespace SaberChat
 
         private const int PageSize = 3;
         internal int SelectedWorld { get; private set; }
+        internal int FilterWorld { get; private set; } = -1;
+        internal bool Creating { get; private set; }
         internal int Page { get; private set; }
         internal int Pages => Math.Max(1, (VisibleCount + PageSize - 1) / PageSize);
         internal int VisibleCount
         {
             get
             {
-                int count = 0;
-                foreach (var room in Entries) if (room.World == SelectedWorld) count++;
-                return count;
+                if (FilterWorld < 0) return Entries.Length;
+                return CountInWorld(FilterWorld);
             }
         }
 
-        internal void SelectWorld(int delta)
+        internal int CountInWorld(int world)
         {
-            int count = RoomProtocol.Worlds.Length;
-            SelectedWorld = (SelectedWorld + count + delta) % count;
+            int count = 0;
+            foreach (var room in Entries) if (room.World == world) count++;
+            return count;
+        }
+
+        internal void ShowAllRooms()
+        {
+            if (Switching) return;
+            Creating = false;
+            FilterWorld = -1;
+            Result = RoomProtocol.Ok;
+            LocateCurrent();
+        }
+
+        internal void OpenCreate()
+        {
+            if (Membership == 0 || Switching) return;
+            Creating = true;
+            Result = RoomProtocol.Ok;
+        }
+
+        internal void CancelCreate()
+        {
+            if (Switching) return;
+            Creating = false;
+            Result = RoomProtocol.Ok;
+            Page = Math.Min(Page, Pages - 1);
+        }
+
+        internal void ViewSelectedWorld()
+        {
+            if (Switching) return;
+            Creating = false;
+            FilterWorld = SelectedWorld;
             Page = 0;
             Result = RoomProtocol.Ok;
         }
 
-        internal void StepPage(int delta) => Page = (Page + Pages + delta) % Pages;
+        internal void SelectWorld(int delta)
+        {
+            if (Switching) return;
+            int count = RoomProtocol.Worlds.Length;
+            SelectedWorld = (SelectedWorld + count + delta) % count;
+            Result = RoomProtocol.Ok;
+        }
+
+        internal void StepPage(int delta)
+        {
+            if (Switching || Pages <= 1) return;
+            Page = (Page + Pages + delta) % Pages;
+            Result = RoomProtocol.Ok;
+        }
 
         internal RoomProtocol.Room Row(int row)
         {
             int index = Page * PageSize + row;
             foreach (var room in Entries)
-                if (room.World == SelectedWorld && index-- == 0) return room;
+                if ((FilterWorld < 0 || room.World == FilterWorld) && index-- == 0) return room;
             return default;
         }
 
@@ -52,14 +98,32 @@ namespace SaberChat
         {
             foreach (var room in Entries)
                 if (room.Id == Current)
-                    return $"{RoomProtocol.Worlds[room.World]} #{room.Id}   {room.Count} here";
+                    return $"{RoomProtocol.Worlds[room.World]} #{room.Id}  ({room.Count} online)";
             return "";
+        }
+
+        internal void LocateCurrent()
+        {
+            int index = 0;
+            foreach (var room in Entries)
+            {
+                if (FilterWorld >= 0 && room.World != FilterWorld) continue;
+                if (room.Id == Current)
+                {
+                    Page = index / PageSize;
+                    return;
+                }
+                index++;
+            }
+            Page = 0;
         }
 
         internal void Reset()
         {
             pending = null;
             SelectedWorld = Page = 0;
+            FilterWorld = -1;
+            Creating = false;
             next = 0;
             Current = Membership = 0;
             Result = RoomProtocol.Ok;
@@ -94,20 +158,16 @@ namespace SaberChat
             next = now + 1;
             Entries = RoomProtocol.Rooms(data);
             Current = RoomProtocol.Read(data, 13);
-            if (changed || Membership == 0)
-            {
-                foreach (var room in Entries)
-                    if (room.Id == Current) SelectedWorld = room.World;
-                Page = 0;
-                for (int i = 0; i < Pages; i++)
-                {
-                    Page = i;
-                    if (Row(0).Id == Current || Row(1).Id == Current || Row(2).Id == Current) break;
-                }
-            }
-            Page = Math.Min(Page, Pages - 1);
+            bool firstSync = Membership == 0;
             Membership = membership;
             Capacity = data[18];
+            if (changed || firstSync)
+            {
+                Creating = false;
+                FilterWorld = -1;
+                LocateCurrent();
+            }
+            Page = Math.Min(Page, Pages - 1);
             for (int i = 1; i <= Protocol.Limit; i++)
             {
                 uint value = RoomProtocol.Peer(data, i);

@@ -41,13 +41,25 @@ namespace SaberChat
         [UIObject("connection-panel")] private GameObject connectionPanel = null;
         [UIObject("rooms-panel")] private GameObject roomsPanel = null;
         [UIComponent("location")] private TMP_Text location = null;
-        [UIComponent("world")] private TMP_Text world = null;
+        [UIObject("room-list-view")] private GameObject roomListView = null;
+        [UIComponent("list-header")] private TMP_Text listHeader = null;
+        [UIComponent("show-all")] private Button showAll = null;
         [UIComponent("room-a")] private Button first = null;
         [UIComponent("room-b")] private Button second = null;
         [UIComponent("room-c")] private Button third = null;
-        [UIComponent("page")] private Button page = null;
-        [UIComponent("create")] private Button create = null;
+        [UIComponent("page-prev")] private Button pagePrev = null;
+        [UIComponent("page")] private TMP_Text page = null;
+        [UIComponent("page-next")] private Button pageNext = null;
+        [UIComponent("new-room")] private Button newRoom = null;
         [UIComponent("lobby")] private Button lobby = null;
+        [UIObject("create-room-view")] private GameObject createRoomView = null;
+        [UIComponent("world-prev")] private Button worldPrev = null;
+        [UIComponent("world")] private TMP_Text world = null;
+        [UIComponent("world-next")] private Button worldNext = null;
+        [UIComponent("create-info")] private TMP_Text createInfo = null;
+        [UIComponent("view-world")] private Button viewWorld = null;
+        [UIComponent("create-back")] private Button createBack = null;
+        [UIComponent("create")] private Button create = null;
         private readonly uint[] displayed = new uint[3];
         private enum Tab { Server, Rooms, Home, Players, Avatar, Voice, Keyboard }
         [UIObject("keyboard-panel")] private GameObject keyboardPanel = null;
@@ -178,7 +190,13 @@ namespace SaberChat
         private void ServerTab() { tab = Tab.Server; Refresh(); }
 
         [UIAction("rooms-tab")]
-        private void RoomsTab() { tab = Tab.Rooms; error = null; Refresh(); }
+        private void RoomsTab()
+        {
+            tab = Tab.Rooms;
+            error = null;
+            Browser.ShowAllRooms();
+            Refresh();
+        }
 
         [UIAction("pinyin")]
         private void EditNickname()
@@ -218,17 +236,36 @@ namespace SaberChat
         [UIAction("names")]
         private void Names() { room.ShowNames = !room.ShowNames; Refresh(); }
 
+        [UIAction("open-create")]
+        private void OpenCreate() { Browser.OpenCreate(); Refresh(); }
+
+        [UIAction("cancel-create")]
+        private void CancelCreate() { Browser.CancelCreate(); Refresh(); }
+
+        [UIAction("view-world-rooms")]
+        private void ViewWorldRooms() { Browser.ViewSelectedWorld(); Refresh(); }
+
+        [UIAction("show-all-rooms")]
+        private void ShowAllRooms() { Browser.ShowAllRooms(); Refresh(); }
+
         [UIAction("world-prev")]
         private void PreviousWorld() { Browser.SelectWorld(-1); Refresh(); }
 
         [UIAction("world-next")]
         private void NextWorld() { Browser.SelectWorld(1); Refresh(); }
 
+        [UIAction("page-prev")]
+        private void PreviousPage() { Browser.StepPage(-1); Refresh(); }
+
         [UIAction("page-next")]
         private void NextPage() { Browser.StepPage(1); Refresh(); }
 
         [UIAction("create-room")]
-        private void Create() => Change(RoomProtocol.Create, (uint)Browser.SelectedWorld);
+        private void Create()
+        {
+            if (Browser.Entries.Length >= RoomProtocol.MaxRooms) return;
+            Change(RoomProtocol.Create, (uint)Browser.SelectedWorld);
+        }
 
         [UIAction("return-lobby")]
         private void Lobby() => Change(RoomProtocol.Join, RoomProtocol.Lobby);
@@ -249,35 +286,101 @@ namespace SaberChat
             Refresh();
         }
 
-        private void RefreshRooms()
+        private string ResultMessage()
         {
-            bool available = Browser.Membership != 0;
-            bool enabled = available && !Browser.Switching;
-            if (!available) location.text = "Connect to a v0.8+ server to browse rooms";
-            else if (Browser.Switching) location.text = "Switching rooms...";
-            else if (Browser.Result == RoomProtocol.NotFound) location.text = "Room expired. Choose another room.";
-            else if (Browser.Result == RoomProtocol.Unavailable) location.text = "Cannot create room. Try again later.";
-            else if (Browser.Result == RoomProtocol.Stale) location.text = "Room changed. Please retry.";
-            else location.text = "Here: " + Browser.Location() + "   |   " + room.MicStatus;
-
-            world.text = RoomProtocol.Worlds[Browser.SelectedWorld] + "  (" + Browser.VisibleCount + ")";
-            DrawRow(first, 0, enabled);
-            DrawRow(second, 1, enabled);
-            DrawRow(third, 2, enabled);
-            page.interactable = available && Browser.Pages > 1;
-            page.GetComponentInChildren<TMP_Text>(true).text = $"Page {Browser.Page + 1}/{Browser.Pages}";
-            create.interactable = enabled && Browser.Entries.Length < RoomProtocol.MaxRooms;
-            lobby.interactable = enabled && Browser.Current != RoomProtocol.Lobby;
+            if (Browser.Result == RoomProtocol.NotFound) return "Room expired";
+            if (Browser.Result == RoomProtocol.Unavailable)
+                return Browser.Entries.Length >= RoomProtocol.MaxRooms
+                    ? "Rooms full (16/16)"
+                    : "Unavailable / denied";
+            if (Browser.Result == RoomProtocol.Stale) return "Changed - retry";
+            return null;
         }
 
-        private void DrawRow(Button button, int index, bool enabled)
+        private void RefreshRooms()
+        {
+            if (!roomListView || !createRoomView) return;
+            bool available = Browser.Membership != 0;
+            bool enabled = available && !Browser.Switching;
+            bool creating = available && Browser.Creating;
+            bool full = Browser.Entries.Length >= RoomProtocol.MaxRooms;
+            string failure = ResultMessage();
+
+            location.text = !available
+                ? (room.Connected ? "Connected - loading rooms..." : "Offline - connect in Server tab")
+                : "Here: " + Browser.Location() + "   |   " + room.MicStatus;
+
+            if (roomListView.activeSelf != !creating) roomListView.SetActive(!creating);
+            if (createRoomView.activeSelf != creating) createRoomView.SetActive(creating);
+
+            if (!creating)
+            {
+                string title = !available
+                    ? "Rooms"
+                    : Browser.FilterWorld < 0
+                        ? $"All Rooms ({Browser.VisibleCount})"
+                        : $"{RoomProtocol.Worlds[Browser.FilterWorld]} Rooms ({Browser.VisibleCount})";
+                if (Browser.Switching) listHeader.text = title + "  |  Switching...";
+                else if (failure != null) listHeader.text = title + "  |  " + failure;
+                else listHeader.text = title;
+
+                bool showFilterReset = available && Browser.FilterWorld >= 0;
+                if (showAll.gameObject.activeSelf != showFilterReset) showAll.gameObject.SetActive(showFilterReset);
+                showAll.interactable = enabled;
+
+                DrawRow(first, 0, available, enabled);
+                DrawRow(second, 1, available, enabled);
+                DrawRow(third, 2, available, enabled);
+                bool canPage = enabled && Browser.Pages > 1;
+                pagePrev.interactable = canPage;
+                pageNext.interactable = canPage;
+                page.text = $"{Browser.Page + 1}/{Browser.Pages}";
+                newRoom.interactable = enabled && !full;
+                newRoom.GetComponentInChildren<TMP_Text>(true).text = full ? "Rooms Full" : "New Room";
+                lobby.interactable = enabled && Browser.Current != RoomProtocol.Lobby;
+                return;
+            }
+
+            string worldName = RoomProtocol.Worlds[Browser.SelectedWorld];
+            int worldCount = Browser.CountInWorld(Browser.SelectedWorld);
+            world.text = worldName;
+            worldPrev.interactable = enabled;
+            worldNext.interactable = enabled;
+            if (Browser.Switching) createInfo.text = $"Creating & joining {worldName}...";
+            else if (failure != null) createInfo.text = failure;
+            else if (full) createInfo.text = $"Rooms full ({Browser.Entries.Length}/{RoomProtocol.MaxRooms})";
+            else createInfo.text = $"{worldName}: {worldCount} active   |   Rooms: {Browser.Entries.Length}/{RoomProtocol.MaxRooms}";
+
+            viewWorld.interactable = enabled;
+            viewWorld.GetComponentInChildren<TMP_Text>(true).text = $"View {worldName} ({worldCount})";
+            createBack.interactable = enabled;
+            create.interactable = enabled && !full;
+        }
+
+        private void DrawRow(Button button, int index, bool available, bool enabled)
         {
             var entry = Browser.Row(index);
             displayed[index] = entry.Id;
-            bool here = entry.Id == Browser.Current;
+            bool here = entry.Id != 0 && entry.Id == Browser.Current;
             button.interactable = enabled && entry.Id != 0 && !here;
-            string label = entry.Id == 0 ? (index == 0 ? "No rooms" : "-") :
-                $"{(here ? "Current" : "Join")}   #{entry.Id}     {entry.Count} online";
+            string label;
+            if (entry.Id != 0)
+            {
+                string worldName = RoomProtocol.Worlds[entry.World];
+                label = $"{(here ? "Here" : "Join")}  #{entry.Id}  {worldName}  ({entry.Count})";
+            }
+            else if (index == 0)
+            {
+                label = !available
+                    ? "Connect in Server tab to see rooms"
+                    : Browser.FilterWorld < 0
+                        ? "No rooms available"
+                        : $"No rooms in {RoomProtocol.Worlds[Browser.FilterWorld]}";
+            }
+            else
+            {
+                label = "-";
+            }
             button.GetComponentInChildren<TMP_Text>(true).text = label;
         }
 

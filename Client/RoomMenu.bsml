@@ -19,19 +19,36 @@
     <text id="players" text="" font-size="3.5" align="Center" pref-width="87" />
   </vertical>
   <vertical id="rooms-panel" spacing="0.5" pref-width="90">
-    <text id="location" text="" font-size="3.6" align="Center" />
-    <horizontal spacing="1">
-      <button text="Prev" on-click="world-prev" pref-width="20" />
-      <text id="world" text="" font-size="4" align="Center" pref-width="42" />
-      <button text="Next" on-click="world-next" pref-width="20" />
-    </horizontal>
-    <button id="room-a" text="Room 1" on-click="room-a" pref-width="84" />
-    <button id="room-b" text="Room 2" on-click="room-b" pref-width="84" />
-    <button id="room-c" text="Room 3" on-click="room-c" pref-width="84" />
-    <horizontal spacing="1">
-      <button id="page" text="Page" on-click="page-next" pref-width="24" />
-      <button id="create" text="Create" on-click="create-room" pref-width="29" />
-      <button id="lobby" text="Lobby" on-click="return-lobby" pref-width="29" />
-    </horizontal>
+    <text id="location" text="" font-size="3.5" align="Center" />
+    <vertical id="room-list-view" spacing="0.5" pref-width="90">
+      <horizontal spacing="1">
+        <text id="list-header" text="All Rooms" font-size="3.4" align="Center" pref-width="60" />
+        <button id="show-all" text="All Rooms" on-click="show-all-rooms" pref-width="23" />
+      </horizontal>
+      <button id="room-a" text="Room 1" on-click="room-a" pref-width="84" />
+      <button id="room-b" text="Room 2" on-click="room-b" pref-width="84" />
+      <button id="room-c" text="Room 3" on-click="room-c" pref-width="84" />
+      <horizontal spacing="0.8">
+        <button id="page-prev" text="Prev" on-click="page-prev" pref-width="15" />
+        <text id="page" text="1/1" font-size="3.4" align="Center" pref-width="8" />
+        <button id="page-next" text="Next" on-click="page-next" pref-width="15" />
+        <button id="new-room" text="New Room" on-click="open-create" pref-width="22" />
+        <button id="lobby" text="Return Lobby" on-click="return-lobby" pref-width="26" />
+      </horizontal>
+    </vertical>
+    <vertical id="create-room-view" spacing="0.8" pref-width="90">
+      <text text="New Room - Choose World" font-size="3.7" align="Center" />
+      <horizontal spacing="1">
+        <button id="world-prev" text="Prev" on-click="world-prev" pref-width="20" />
+        <text id="world" text="" font-size="4" align="Center" pref-width="42" />
+        <button id="world-next" text="Next" on-click="world-next" pref-width="20" />
+      </horizontal>
+      <text id="create-info" text="" font-size="3.4" align="Center" />
+      <horizontal spacing="2">
+        <button id="view-world" text="View World Rooms" on-click="view-world-rooms" pref-width="48" />
+        <button id="create-back" text="Back" on-click="cancel-create" pref-width="34" />
+      </horizontal>
+      <button id="create" text="Create &amp; Join" on-click="create-room" pref-width="84" />
+    </vertical>
   </vertical>
 </vertical>
