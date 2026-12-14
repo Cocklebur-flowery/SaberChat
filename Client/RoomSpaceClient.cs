@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using TMPro;
 using UnityEngine;
+using UnityEngine.Rendering;
 using UnityEngine.SceneManagement;
 using UnityEngine.XR;
 using Object = UnityEngine.Object;
@@ -16,10 +17,16 @@ namespace SaberChat
         private const float MaxInteractRange = 3.3f;
         private const float MaxLabelDistanceSq = 144f;
 
+        private static readonly int ColorId = Shader.PropertyToID("_Color");
+        private static bool materialLogged;
+
         private readonly GameObject root;
         private readonly List<EntityView> entities = new List<EntityView>(SpaceProtocol.MaxEntities);
         private readonly List<uint> seenIds = new List<uint>(SpaceProtocol.MaxEntities);
         private readonly MaterialPropertyBlock properties = new MaterialPropertyBlock();
+        private Material entityMaterial;
+        private bool materialReady;
+        private float materialAlpha = 1f;
 
         private uint membership;
         private uint revision;
@@ -88,6 +95,9 @@ namespace SaberChat
         internal void Dispose()
         {
             Clear();
+            if (entityMaterial) Object.Destroy(entityMaterial);
+            entityMaterial = null;
+            materialReady = false;
             if (root) Object.Destroy(root);
         }
 
@@ -249,13 +259,10 @@ namespace SaberChat
             var view = FindEntity(data.Id);
             if (view == null)
             {
-                view = new EntityView(root.transform, data, spawn, properties);
+                view = new EntityView(root.transform, data.Id, data.Shape, ResolveMaterial);
                 entities.Add(view);
             }
-            else
-            {
-                view.Apply(data, spawn, properties, hoveredId == data.Id);
-            }
+            view.Apply(data, spawn, properties, materialAlpha, hoveredId == data.Id);
             if (!data.Interactable && hoveredId == data.Id) SetHover(0);
         }
 
@@ -281,9 +288,9 @@ namespace SaberChat
         private void SetHover(uint newHover)
         {
             if (hoveredId == newHover) return;
-            if (hoveredId != 0) FindEntity(hoveredId)?.SetHighlighted(false, properties);
+            if (hoveredId != 0) FindEntity(hoveredId)?.SetHighlighted(false, properties, materialAlpha);
             hoveredId = newHover;
-            if (hoveredId != 0) FindEntity(hoveredId)?.SetHighlighted(true, properties);
+            if (hoveredId != 0) FindEntity(hoveredId)?.SetHighlighted(true, properties, materialAlpha);
         }
 
         private void SetVisible(bool show)
@@ -433,6 +440,80 @@ namespace SaberChat
             return tMin <= tMax;
         }
 
+        private Material ResolveMaterial(Material primitiveDefault)
+        {
+            if (materialReady) return entityMaterial;
+            materialReady = true;
+
+            string defaultShader = primitiveDefault && primitiveDefault.shader ? primitiveDefault.shader.name : "(none)";
+            var simpleLit = FindShader("Custom/SimpleLit");
+            var unlitColor = FindShader("Unlit/Color");
+            var internalColored = FindShader("Hidden/Internal-Colored");
+
+            entityMaterial = TryCreateMaterial(simpleLit, true, false)
+                ?? TryCreateMaterial(unlitColor, false, false)
+                ?? TryCreateMaterial(internalColored, false, true);
+            materialAlpha = entityMaterial ? 0f : 1f;
+
+            if (!materialLogged)
+            {
+                materialLogged = true;
+                string selected = entityMaterial && entityMaterial.shader ? entityMaterial.shader.name : "(fallback-default)";
+                Debug.Log($"[SaberChat] Entity material: default={defaultShader}, selected={selected}, alpha={materialAlpha}, " +
+                    $"probes[SimpleLit={simpleLit != null},UnlitColor={unlitColor != null},InternalColored={internalColored != null}]");
+            }
+            return entityMaterial;
+        }
+
+        private static Shader FindShader(string name)
+        {
+            var shader = Shader.Find(name);
+            if (shader && shader.isSupported) return shader;
+            var loaded = Resources.FindObjectsOfTypeAll<Shader>();
+            for (int i = 0; i < loaded.Length; i++)
+                if (loaded[i] && loaded[i].isSupported && string.Equals(loaded[i].name, name, StringComparison.Ordinal))
+                    return loaded[i];
+            return null;
+        }
+
+        private static Material TryCreateMaterial(Shader shader, bool simpleLit, bool internalColored)
+        {
+            if (!shader) return null;
+            var mat = new Material(shader);
+            if (!mat.HasProperty(ColorId))
+            {
+                Object.Destroy(mat);
+                return null;
+            }
+            mat.renderQueue = 2000;
+            if (simpleLit)
+            {
+                mat.DisableKeyword("_EMISSION");
+                mat.DisableKeyword("ENABLE_SPECULAR");
+                mat.DisableKeyword("ENABLE_BLOOM_FOG");
+                if (mat.HasProperty("_BlendSrcFactor")) mat.SetFloat("_BlendSrcFactor", (float)BlendMode.One);
+                if (mat.HasProperty("_BlendDstFactor")) mat.SetFloat("_BlendDstFactor", (float)BlendMode.Zero);
+                if (mat.HasProperty("_ZWrite")) mat.SetFloat("_ZWrite", 1f);
+                if (mat.HasProperty("_CullMode")) mat.SetFloat("_CullMode", (float)CullMode.Back);
+                if (mat.HasProperty("_Glow")) mat.SetFloat("_Glow", 0f);
+                if (mat.HasProperty("_Bloom")) mat.SetFloat("_Bloom", 0f);
+                if (mat.HasProperty("_WhiteBoost")) mat.SetFloat("_WhiteBoost", 0f);
+                if (mat.HasProperty("_Ambient")) mat.SetFloat("_Ambient", 0.65f);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
+                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", Texture2D.whiteTexture);
+                if (mat.HasProperty("_Tex")) mat.SetTexture("_Tex", Texture2D.whiteTexture);
+            }
+            else if (internalColored)
+            {
+                mat.SetInt("_SrcBlend", (int)BlendMode.One);
+                mat.SetInt("_DstBlend", (int)BlendMode.Zero);
+                mat.SetInt("_ZWrite", 1);
+                mat.SetInt("_ZTest", (int)CompareFunction.LessEqual);
+                mat.SetInt("_Cull", (int)CullMode.Back);
+            }
+            return mat;
+        }
+
         private sealed class EntityView
         {
             internal readonly uint Id;
@@ -441,6 +522,7 @@ namespace SaberChat
             internal Quaternion SceneRotation;
 
             private readonly GameObject root;
+            private readonly Func<Material, Material> resolveMaterial;
             private GameObject meshObject;
             private Renderer meshRenderer;
             private readonly TextMeshPro label;
@@ -449,22 +531,22 @@ namespace SaberChat
             private Vector3 baseScale;
             private bool highlighted;
 
-            internal EntityView(Transform parent, SpaceProtocol.EntityData data, Vector3 spawn,
-                MaterialPropertyBlock properties)
+            internal EntityView(Transform parent, uint id, byte initialShape,
+                Func<Material, Material> resolveMaterial)
             {
-                Id = data.Id;
+                Id = id;
+                this.resolveMaterial = resolveMaterial;
                 root = new GameObject($"SaberChat Entity {Id}");
                 root.transform.SetParent(parent, false);
                 label = RemotePlayer.Label(root.transform);
                 label.fontSize = 3.2f;
                 label.rectTransform.sizeDelta = new Vector2(10f, 1.3f);
                 ChineseText.Bind(label);
-                BuildMesh(data.Shape);
-                Apply(data, spawn, properties, false);
+                BuildMesh(initialShape);
             }
 
             internal void Apply(SpaceProtocol.EntityData data, Vector3 spawn,
-                MaterialPropertyBlock properties, bool isHighlighted)
+                MaterialPropertyBlock properties, float alpha, bool isHighlighted)
             {
                 Data = data;
                 if (shape != data.Shape) BuildMesh(data.Shape);
@@ -476,7 +558,7 @@ namespace SaberChat
                 highlighted = isHighlighted;
 
                 meshObject.transform.SetPositionAndRotation(ScenePosition, SceneRotation);
-                ApplyVisual(properties);
+                ApplyVisual(properties, alpha);
 
                 if (string.IsNullOrEmpty(data.Label))
                 {
@@ -488,11 +570,11 @@ namespace SaberChat
                 }
             }
 
-            internal void SetHighlighted(bool value, MaterialPropertyBlock properties)
+            internal void SetHighlighted(bool value, MaterialPropertyBlock properties, float alpha)
             {
                 if (highlighted == value) return;
                 highlighted = value;
-                ApplyVisual(properties);
+                ApplyVisual(properties, alpha);
             }
 
             internal void UpdateLabel(Transform cameraTransform, Vector3 cameraPos, float maxDistSq)
@@ -528,12 +610,18 @@ namespace SaberChat
                 if (collider) collider.enabled = false;
                 meshObject.transform.SetParent(root.transform, false);
                 meshRenderer = meshObject.GetComponent<Renderer>();
+                meshRenderer.shadowCastingMode = ShadowCastingMode.Off;
+                meshRenderer.receiveShadows = false;
+                var shared = resolveMaterial(meshRenderer.sharedMaterial);
+                if (shared) meshRenderer.sharedMaterial = shared;
             }
 
-            private void ApplyVisual(MaterialPropertyBlock properties)
+            private void ApplyVisual(MaterialPropertyBlock properties, float alpha)
             {
                 meshObject.transform.localScale = highlighted ? baseScale * 1.08f : baseScale;
-                properties.SetColor("_Color", highlighted ? Color.Lerp(baseColor, Color.white, 0.35f) : baseColor);
+                var display = highlighted ? Color.Lerp(baseColor, Color.white, 0.28f) : baseColor;
+                display.a = alpha;
+                properties.SetColor(ColorId, display);
                 meshRenderer.SetPropertyBlock(properties);
             }
         }
