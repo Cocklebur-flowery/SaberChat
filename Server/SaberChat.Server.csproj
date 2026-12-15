@@ -12,4 +12,7 @@
     <Compile Include="../Shared/ContentProtocol.cs" Link="ContentProtocol.cs" />
     <None Include="../API/LICENSE" Link="SaberChat.API.LICENSE" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
   </ItemGroup>
+  <ItemGroup>
+    <InternalsVisibleTo Include="SaberChat.Tests" />
+  </ItemGroup>
 </Project>

@@ -2,6 +2,18 @@
 
 从 [项目现状与编译说明](README.md)、[设计与边界](Docs/Design.md)、[路线图](Docs/Roadmap.md) 和 [服务端插件](Docs/Plugins.md) 开始。当前只支持 Windows PCVR 的 Beat Saber `1.40.8_7379`。
 
+## 第一次参与开发
+
+只开发服务端、共享协议或插件时，准备 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 即可。无需安装游戏、Unity 或头显软件。用 `dotnet --list-sdks` 确认有 10.0.x，首次运行需要能从 NuGet 还原测试依赖。在仓库根目录执行
+
+```sh
+dotnet test Tests/SaberChat.Tests.csproj -c Release
+```
+
+命令会构建插件 API、服务端、Access、Welcome 和 LoungeLamp，再运行[无头测试](Tests/SaberChat.Tests.csproj)。检查输出中有实际执行的测试，零用例不能算通过。三个示例在这一步只检查编译，插件加载和事件分发由后续联调覆盖。
+
+第一条[会话回归](Tests/SessionTableTests.cs)模拟同一玩家重发加入请求。阅读时从 [Join 的调用处](Server/Program.cs) 跟到 [SessionTable.Join](Server/SessionTable.cs)，再对照重试前后的会话、房间和活跃时间。新增测试时直接调用生产实现，使用独立状态和合成数据。提交前按 [R0 评审与交接说明](Docs/R0.md) 写清失败场景、复现命令和未覆盖项。
+
 ## 先判断改动放在哪里
 
 - 玩家追踪、渲染、原生打歌接口和本地麦克风控制放在 `Client/`。
@@ -14,7 +26,7 @@
 
 ## 本地开发
 
-按 README 构建。客户端允许用本机 `Client/Paths.local.props` 指定游戏位置。该文件由 Git 忽略。
+客户端按 README 构建，允许用本机 `Client/Paths.local.props` 指定游戏位置。该文件由 Git 忽略。
 
 ```xml
 <Project>

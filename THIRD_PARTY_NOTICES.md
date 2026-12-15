@@ -1,6 +1,6 @@
 # 第三方组件与分发边界
 
-本清单对应 v0.7.0 源码基线。当前仓库通过本机路径引用游戏和 Mod 程序集，不随源码提供它们的二进制文件。下表用于识别依赖和来源，不能代替各组件的原始许可。
+当前仓库通过本机路径引用游戏和 Mod 程序集，不随源码提供它们的二进制文件。下表用于识别依赖和来源，不能代替各组件的原始许可。
 
 | 组件 | 在项目中的用途 | 获取或核对位置 |
 | --- | --- | --- |
@@ -12,6 +12,18 @@
 | .NET 10 SDK、运行时和微软容器基础镜像 | 构建或运行服务端 | [服务端工程](Server/SaberChat.Server.csproj) 和 [Dockerfile](Deploy/Dockerfile) |
 
 客户端编译时的具体引用以 [SaberChat.csproj](Client/SaberChat.csproj) 为准。服务端只使用 .NET 和本项目的共享代码。部署镜像可能包含独立授权的操作系统组件及运行时，发布镜像前应核对相应条款和通知。
+
+## 无头测试工具
+
+以下 NuGet 包只由[测试项目](Tests/SaberChat.Tests.csproj)直接引用，均设置 `PrivateAssets="all"`。游戏客户端、服务端、公开 API 和示例插件不引用测试项目。
+
+| 直接依赖 | 用途 | 包声明的许可 |
+| --- | --- | --- |
+| [NUnit 4.6.1](https://www.nuget.org/packages/NUnit/4.6.1) | 组织测试与断言 | MIT |
+| [NUnit3TestAdapter 6.4.0](https://www.nuget.org/packages/NUnit3TestAdapter/6.4.0) | 让测试运行器发现和执行 NUnit 用例 | MIT |
+| [Microsoft.NET.Test.Sdk 18.13.0](https://www.nuget.org/packages/Microsoft.NET.Test.Sdk/18.13.0) | 提供测试宿主与构建集成 | MIT |
+
+升级时在仓库根目录运行 `dotnet list Tests/SaberChat.Tests.csproj package --include-transitive` 检查间接依赖，例如测试平台、覆盖率和遥测组件。分别复核各包许可并检查服务端发布目录，避免将测试工具一起分发。
 
 ## 发布前检查
 
