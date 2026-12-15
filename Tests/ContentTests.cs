@@ -234,15 +234,7 @@ namespace SaberChat.Tests
                 }
 
                 // Truncated half-packet closed by client must not crash server or leak concurrency permits.
-                using (var half = ConnectContentClient())
-                {
-                    var stream = half.GetStream();
-                    byte[] req = ContentProtocol.BuildRequest(ContentProtocol.KindManifest, manifestSha);
-                    stream.Write(req, 0, 11);
-                    stream.Flush();
-                    half.Client.Shutdown(SocketShutdown.Send);
-                    Assert.That(stream.ReadByte(), Is.EqualTo(-1));
-                }
+                SendTruncatedRequestAndExpectEof(ContentProtocol.BuildRequest(ContentProtocol.KindManifest, manifestSha));
 
                 // Protocol error status headers: NotFound, UnsupportedVersion, BadRequest.
                 byte[] unknownSha = SHA256.HashData(Utf8NoBom.GetBytes("unregistered-content"));
@@ -291,6 +283,9 @@ namespace SaberChat.Tests
                 try
                 {
                     byte[] bundleReq = ContentProtocol.BuildRequest(ContentProtocol.KindBundle, bigBundle.ShaBytes);
+                    for (int i = 0; i < ContentServer.MaxConcurrentTransfers; i++)
+                        SendTruncatedRequestAndExpectEof(bundleReq);
+
                     for (int i = 0; i < ContentServer.MaxConcurrentTransfers; i++)
                     {
                         var holder = ConnectContentClient(receiveBufferSize: 4_096);
@@ -591,6 +586,17 @@ namespace SaberChat.Tests
             Assert.That(length, Is.EqualTo(0UL));
             Assert.That(sha, Is.Null, "Error response digest must be all zeros.");
             Assert.That(stream.ReadByte(), Is.EqualTo(-1), "Error response must carry no body.");
+        }
+
+        private static void SendTruncatedRequestAndExpectEof(byte[] validRequest)
+        {
+            using var half = ConnectContentClient();
+            var stream = half.GetStream();
+            stream.Write(validRequest, 0, 11);
+            stream.Flush();
+            half.Client.Shutdown(SocketShutdown.Send);
+            Assert.That(stream.ReadByte(), Is.EqualTo(-1),
+                "Server must close with EOF and no response bytes after a truncated 11-byte request.");
         }
 
         private static byte[] ReadExactBytes(NetworkStream stream, int count)

@@ -602,9 +602,14 @@ namespace SaberChat.Tests
                 scenario.Describe("Positive control: new-membership Pose should relay to Bob in room #2."));
             Assert.That(RoomProtocol.Unwrap(bobPoses[0].Data)[3], Is.EqualTo(Protocol.Pose));
 
+            // Even after syncing room #2 with a fresh close Pose, oldMembership Interact must neither trigger cooldown nor consume req=2.
+            scenario.Send(alice, SpaceProtocol.InteractPacket(oldMembership, requestId: 2, entityId: loungeLamp.Id));
+            Assert.That(sessionA.IsInteractRateLimited(scenario.Now), Is.False,
+                scenario.Describe("Old-membership Interact after room #2 sync and fresh Pose must not trigger cooldown."));
+
             scenario.Send(alice, SpaceProtocol.InteractPacket(newMembership, requestId: 2, entityId: loungeLamp.Id));
             Assert.That(sessionA.IsInteractRateLimited(scenario.Now), Is.True,
-                scenario.Describe("Positive control: synced new-membership Interact with fresh Pose should succeed."));
+                scenario.Describe("Positive control: synced new-membership Interact with fresh Pose should succeed and not have req=2 consumed by old membership."));
         }
 
         private static byte[] Slice(byte[] source, int length)

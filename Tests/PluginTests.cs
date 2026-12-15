@@ -267,6 +267,18 @@ namespace SaberChat.Tests
                     Does.Not.Contain("STALE_EVENT_FIRED"),
                     "Event subscribed via disposed context must never fire.");
 
+                // Charlie creates a room after re-enable: BeforeCreateRoom must fire once (not duplicated across disable/re-enable).
+                int createRoomLogMark = server.StdoutCount;
+                var charlieRoom = charlie.CreateRoom(2, world: 1);
+                Assert.That(charlieRoom.Result, Is.EqualTo(RoomProtocol.Ok),
+                    charlie.Describe("Charlie should create a Lounge room after Healthy re-enable."));
+                Assert.That(charlieRoom.RoomId, Is.EqualTo(2u),
+                    charlie.Describe("Charlie's created room should receive room id #2."));
+                server.SyncConsole();
+                var logsSinceCreate = server.StdoutSince(createRoomLogMark);
+                Assert.That(CountOccurrences(logsSinceCreate, "PROBE_BEFORE_CREATE"), Is.EqualTo(1),
+                    $"BeforeCreateRoom must fire exactly once after re-enable (no leaked duplicate handler).\n{string.Join("\n", logsSinceCreate)}\n{server.FormatDiagnostics()}");
+
                 // 3. Unload: permanently removes plugin, entity (still unmodified "Probe-2"), command, and subscription.
                 var beforeUnload = FetchSpaceSnapshotEntities(alice);
                 Assert.That(beforeUnload.Length, Is.EqualTo(1));

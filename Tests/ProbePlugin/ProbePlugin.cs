@@ -14,6 +14,7 @@ namespace SaberChat.Tests.Probe
         private int enableCount;
         private int disableCount;
         private int joinCount;
+        private int beforeCreateCount;
         private uint spawnedEntityId;
 
         public ProbePlugin()
@@ -35,6 +36,7 @@ namespace SaberChat.Tests.Probe
             {
                 case "healthy":
                     context.Events.SessionJoined += OnHealthySessionJoined;
+                    context.Events.BeforeCreateRoom += OnHealthyBeforeCreateRoom;
                     if (!context.SpawnEntity(1, MakeSpec($"Probe-{enableCount}"), out var entity))
                         throw new InvalidOperationException("Healthy OnEnable failed to spawn Lobby entity.");
                     spawnedEntityId = entity.Id;
@@ -100,6 +102,12 @@ namespace SaberChat.Tests.Probe
             joinCount++;
             lastJoinedSessionId = e.Session.Id;
             Console.WriteLine($"PROBE_JOINED count={joinCount} slot={e.Session.Slot} id={e.Session.Id}");
+        }
+
+        private void OnHealthyBeforeCreateRoom(RoomCreateRequest request)
+        {
+            beforeCreateCount++;
+            Console.WriteLine($"PROBE_BEFORE_CREATE count={beforeCreateCount} world={request.WorldName}");
         }
 
         private void OnProbeStatus(CommandContext cmd)
