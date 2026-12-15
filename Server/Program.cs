@@ -21,16 +21,47 @@ namespace SaberChat
                 return 2;
             }
 
-            var endpoint = new IPEndPoint(options.BindAddress, Protocol.Port);
-            UdpClient udp;
-            try { udp = new UdpClient(endpoint); }
-            catch (SocketException e)
+            ContentCatalog catalog;
+            try { catalog = ContentCatalog.Load(); }
+            catch (Exception e) when (e is InvalidDataException || e is JsonException || e is IOException ||
+                                      e is UnauthorizedAccessException || e is ArgumentException ||
+                                      e is InvalidOperationException)
             {
-                Console.Error.WriteLine($"Cannot bind {endpoint}: {e.SocketErrorCode}");
-                return 1;
+                Console.Error.WriteLine($"Content error: {e.Message}");
+                return 2;
             }
 
-            using (udp) Run(udp, new SessionTable(options.MaxPlayers));
+            using (catalog)
+            {
+                var endpoint = new IPEndPoint(options.BindAddress, Protocol.Port);
+                UdpClient udp;
+                try { udp = new UdpClient(endpoint); }
+                catch (SocketException e)
+                {
+                    Console.Error.WriteLine($"Cannot bind {endpoint}: {e.SocketErrorCode}");
+                    return 1;
+                }
+
+                using (udp)
+                {
+                    ContentServer contentServer = null;
+                    if (catalog.HasContent)
+                    {
+                        contentServer = new ContentServer(options.BindAddress, Protocol.Port, catalog);
+                        try { contentServer.Start(); }
+                        catch (SocketException e)
+                        {
+                            Console.Error.WriteLine($"Cannot bind TCP {endpoint}: {e.SocketErrorCode}");
+                            contentServer.Dispose();
+                            return 1;
+                        }
+                        Console.WriteLine($"SaberChat Content TCP {contentServer.LocalEndPoint} worlds={catalog.WorldCount} bundles={catalog.BundleCount}");
+                    }
+
+                    using (contentServer)
+                        Run(udp, new SessionTable(options.MaxPlayers));
+                }
+            }
             return 0;
         }
 
