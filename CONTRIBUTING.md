@@ -4,13 +4,15 @@
 
 ## 第一次参与开发
 
-只开发服务端、共享协议或插件时，准备 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 即可。无需安装游戏、Unity 或头显软件。用 `dotnet --list-sdks` 确认有 10.0.x，首次运行需要能从 NuGet 还原测试依赖。在仓库根目录执行
+只开发服务端、共享协议或插件时，准备 [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) 即可。无需游戏、Unity、头显或私服凭据。在仓库根目录用 `dotnet --version` 确认选中了 10.0.x。与 CI 对齐可用 10.0.405。首次运行需能还原 NuGet 依赖。请留出本机回环地址的 UDP 和 TCP 38408 端口，然后执行
 
 ```sh
-dotnet test Tests/SaberChat.Tests.csproj -c Release
+dotnet run --file Tests/Verify.cs
 ```
 
-命令会构建插件 API、服务端、Access、Welcome 和 LoungeLamp，再运行[无头测试](Tests/SaberChat.Tests.csproj)。检查输出中有实际执行的测试，零用例不能算通过。准入与槽位复用测试会在临时目录加载本次构建的 Access 插件。Welcome 和 LoungeLamp 在这一步只检查编译。
+[统一入口](Tests/Verify.cs) 构建 API、服务端、三个示例和测试插件，再运行[无头测试](Tests/SaberChat.Tests.csproj)。测试会在独占的临时目录加载 Access、Welcome、LoungeLamp 和故障模拟插件，启动并回收本机服务端。不要并行运行多份。若报告端口冲突，请保留其他服务，换到空闲环境复现。
+
+成功时会输出 `Verify PASSED`、各组实际通过数、耗时和 `R0_SAMPLE`。失败时请保留命令、退出码、用例名、期望与实际结果，以及脱敏后的事件顺序。可按 [R0 验收记录](Docs/R0.md) 单跑一组定位问题，提交前再运行统一入口。
 
 第一条[会话回归](Tests/SessionTableTests.cs)模拟同一玩家重发加入请求。阅读时从 [ServerRuntime.Receive](Server/ServerRuntime.cs) 跟到 [SessionTable.Join](Server/SessionTable.cs)，再对照重试前后的会话、房间和活跃时间。新增测试时直接调用生产实现，使用独立状态和合成数据。提交前按 [R0 评审与交接说明](Docs/R0.md) 写清失败场景、复现命令和未覆盖项。
 
